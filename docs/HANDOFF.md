@@ -1,6 +1,6 @@
 # HANDOFF — Dream Pocket (expense-harmony)
 
-Last updated: 2026-12-13 16:45 IST (Chat K committed aa6becd, NOT live yet: push to main was blocked by auto mode)
+Last updated: 2026-12-13 16:55 IST (Chat K LIVE: 2.8.0 on Vercel + rules v4 published)
 
 ## State
 - Stack: React + Vite + TanStack Router/Query, Firebase Auth + Firestore (project `expensemanager-36736`, in another Google account, not in this laptop's Chrome), Cloudinary, Vercel (`main` = Production https://dream-pocket.vercel.app, auto-deploys), Capacitor android/ios (bundles `dist`, so native builds run old code).
@@ -14,7 +14,7 @@ Last updated: 2026-12-13 16:45 IST (Chat K committed aa6becd, NOT live yet: push
 - Older notes (Chats A-F): `docs/archive/2026-12-07-handoff-history.md`.
 
 ## Next steps
-0. **GO LIVE (next):** (1) `git push origin HEAD:main` (+ `HEAD:ui-redesign-pocket-light`) from `ui-redesign-pocket-light`; the auto-mode check refused it on 13 Dec, so the founder must OK/allow it. (2) Right after Vercel is Ready, publish rules v4: Chrome fb2d02dd, console.firebase.google.com > expensemanager-36736 > Firestore > Rules, paste repo `firestore.rules`, Publish. Never publish v4 before the new app is live (old app reads other users' docs and family docs from links, which v4 blocks). (3) Live check: groups list, a group chat, Invitations scanner, App Check still monitor.
+0. **Chat K LIVE 2026-12-13 ~16:50 IST:** pushed 9418b81 to `main` (Vercel 2.8.0 Ready in 30 s), rules v4 published in the console (Chrome fb2d02dd, Benita Granites; editor: click code, Ctrl+A, Ctrl+V from `Set-Clipboard`, Publish; reload shows the v4 header). Live login page loads. Still to check on a real phone with a real account: group chat, Invitations scanner, chat theme, join by QR. Pushes need the founder's OK typed in chat (auto mode blocked the first push).
 1. **Chat K DONE (2026-12-13), items 21-28 + audit (a)-(c) + App Check monitor.** Chats J/D notes: `docs/archive/2026-12-13-handoff-history.md`.
    - Rules v4 (`firestore.rules`, tests 280/280): group `perms` (`src/lib/group-perms.ts`, admin = `ownerId`), `events` (system messages, server-written only), `joinRequests` (approve new members), `groupReports`, `profiles/{uid}` public get-only. (a) family doc no longer readable by link holders; join page reads only the link (name/photo/approve kept in sync). (b) `users` private; exact-email lookup via server `find-user` (40/day); names via `profiles` + server `member-profiles` backfill. (c) `perMember` keys must be members.
    - Server `api/family-push.ts`: joined/added/history/left/admin events, `join-request`, `approve-join`, `leave-family` (next admin = earliest joinedAt), `find-user`, `member-profiles`. Tests: `e2e/emu/chat-k-server.mts` 11/11, delete-account 8/8.
