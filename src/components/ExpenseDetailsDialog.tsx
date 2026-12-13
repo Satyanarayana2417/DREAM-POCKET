@@ -27,6 +27,7 @@ import { type Expense, categoryMeta, formatINR } from "@/lib/expense-utils";
 import { optimizedImage } from "@/lib/cloudinary";
 import { downloadReceiptFile, shareReceipt } from "@/lib/receipt-generator";
 import { dateLocale, formatDate, t, tCategory, tk } from "@/lib/i18n";
+import { friendlyError } from "@/lib/net-errors";
 
 import {
   Dialog,
@@ -182,7 +183,7 @@ export function ExpenseDetailsDialog({ expense, open, onOpenChange }: ExpenseDet
       onOpenChange(false);
     },
     onError: (error: any) => {
-      toast.error(error.message || t("Failed to delete expense"));
+      toast.error(friendlyError(error, error?.message || t("Failed to delete expense")));
       setIsDeleting(false);
     },
   });

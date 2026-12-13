@@ -1,13 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { UserPlus, Search, CheckCircle2, User, Link2, Copy, RefreshCw, Share2 } from "lucide-react";
+import { UserPlus, Search, CheckCircle2, User, Link2, Copy, RefreshCw, Share2, QrCode } from "lucide-react";
 import { toast } from "sonner";
-import { z } from "zod";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 
-import { fetchAllUsers, createFamilyInvitation, fetchFamilyMembers, fetchFamilyById, getOrCreateInviteLink, resetInviteLink, inviteLinkUrl } from "@/lib/data";
+import { findUserByEmail, createFamilyInvitation, fetchFamilyById, getOrCreateInviteLink, resetInviteLink, inviteLinkUrl, type PublicProfile } from "@/lib/data";
 import { useAuth } from "@/lib/auth";
+import { canDo } from "@/lib/group-perms";
+import { friendlyError } from "@/lib/net-errors";
 import { t } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,21 +20,17 @@ import {
 import { Input } from "@/components/ui/input";
 import { Avatar } from "@/components/AppShell";
 
+/**
+ * Add member: people are found only by their exact email (checked on the server; nobody can list
+ * all users), or invited with the group's link / QR code.
+ */
 export function AddFamilyMemberDialog({ familyId, customTrigger }: { familyId: string, customTrigger?: React.ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [search, setSearch] = useState("");
+  const [email, setEmail] = useState("");
+  const [result, setResult] = useState<PublicProfile | null | undefined>(undefined);
+  const [searching, setSearching] = useState(false);
   const queryClient = useQueryClient();
   const { user } = useAuth();
-
-  const { data: allUsers = [], isLoading } = useQuery({
-    queryKey: ["allUsers"],
-    queryFn: () => fetchAllUsers(),
-  });
-
-  const { data: existingMembers = [] } = useQuery({
-    queryKey: ["familyMembers", familyId],
-    queryFn: () => fetchFamilyMembers(familyId),
-  });
 
   const { data: family } = useQuery({
     queryKey: ["family", familyId],
@@ -43,17 +38,27 @@ export function AddFamilyMemberDialog({ familyId, customTrigger }: { familyId: s
     enabled: !!familyId,
   });
 
-  const existingMemberIds = new Set(existingMembers.map((m) => m.userId));
+  const memberIds = new Set(family?.memberIds ?? []);
   const pendingMemberIds = new Set((family?.pendingMemberIds as string[]) || []);
+  const mayInvite = canDo(family, user?.uid, "addMembers");
+  const mayLink = canDo(family, user?.uid, "inviteLink");
 
-  const filteredUsers = allUsers.filter(u => !existingMemberIds.has(u["uid"]));
-
-  const searchResults = search.trim() === "" 
-    ? filteredUsers 
-    : filteredUsers.filter((u: any) => 
-        (u["email"] && u["email"].toLowerCase().includes(search.toLowerCase())) ||
-        (u["username"] && u["username"].toLowerCase().includes(search.toLowerCase()))
-      );
+  async function find(e?: React.FormEvent) {
+    e?.preventDefault();
+    const value = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      toast.error(t("Enter a full email address, like name@gmail.com"));
+      return;
+    }
+    setSearching(true);
+    try {
+      setResult(await findUserByEmail(value));
+    } catch (err: any) {
+      toast.error(err?.message === "too many" ? t("Too many searches today. Try again tomorrow, or share the invite link.") : friendlyError(err, t("Could not search. Check your internet and try again.")));
+    } finally {
+      setSearching(false);
+    }
+  }
 
   const addMutation = useMutation({
     mutationFn: async (userId: string) => {
@@ -66,16 +71,20 @@ export function AddFamilyMemberDialog({ familyId, customTrigger }: { familyId: s
       queryClient.invalidateQueries({ queryKey: ["family", familyId] });
       toast.success(t("Invitation sent successfully!"));
       setIsOpen(false);
-      setSearch("");
+      setEmail("");
+      setResult(undefined);
     },
     onError: (err: any) => {
       console.error("Failed to add member:", err);
-      toast.error(err.message || t("Failed to add member"));
+      toast.error(err?.code === "permission-denied" ? t("Only admins can add members to this group.") : friendlyError(err, t("Failed to add member")));
     },
   });
 
+  const found = result;
+  const foundState = !found ? null : memberIds.has(found.uid) ? "member" : pendingMemberIds.has(found.uid) ? "pending" : "new";
+
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog open={isOpen} onOpenChange={(o) => { setIsOpen(o); if (!o) { setResult(undefined); setEmail(""); } }}>
       <DialogTrigger asChild>
         {customTrigger ? customTrigger : (
           <Button variant="outline" size="sm" className="btn-pill btn-secondary h-10 rounded-full border-0 bg-secondary px-4 text-[14px] font-medium text-primary shadow-none hover:border-0 hover:bg-secondary/80 hover:text-primary">
@@ -88,63 +97,75 @@ export function AddFamilyMemberDialog({ familyId, customTrigger }: { familyId: s
         <DialogHeader className="space-y-1 text-left">
           <DialogTitle className="text-xl font-semibold tracking-tight md:text-[28px]">{t("Add Family Member")}</DialogTitle>
           <DialogDescription className="text-[13px] leading-relaxed md:text-[15px]">
-            {t("Search and select registered users to add to your family.")}
+            {t("Share the invite link or QR code, or invite someone by their email.")}
           </DialogDescription>
         </DialogHeader>
-        {user && family && <InviteLinkPanel familyId={familyId} familyName={family.familyName} uid={user.uid} isOwner={family.ownerId === user.uid} />}
+        {user && family && mayLink && <InviteLinkPanel familyId={familyId} familyName={family.familyName} uid={user.uid} isOwner={family.ownerId === user.uid} />}
 
-        <div className="space-y-3">
-          <p className="px-1 text-[13px] font-medium text-muted-foreground">{t("Or invite someone already on DreamPocket")}</p>
-          <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder={t("Search by name or email...")}
-              className="h-11 rounded-xl border-0 bg-secondary/80 pl-10 text-[16px] shadow-none hover:border-0 focus-visible:bg-card focus-visible:ring-4 focus-visible:ring-primary/15"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
+        {mayInvite ? (
+          <form onSubmit={find} className="space-y-3">
+            <p className="px-1 text-[13px] font-medium text-muted-foreground">{t("Or invite someone already on DreamPocket")}</p>
+            <div className="flex items-center gap-2">
+              <div className="relative min-w-0 flex-1">
+                <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  type="email"
+                  inputMode="email"
+                  autoComplete="off"
+                  placeholder={t("Their email address")}
+                  aria-label={t("Their email address")}
+                  className="h-11 rounded-xl border-0 bg-secondary/80 pl-10 text-[16px] shadow-none hover:border-0 focus-visible:bg-card focus-visible:ring-4 focus-visible:ring-primary/15"
+                  value={email}
+                  onChange={(e) => { setEmail(e.target.value); setResult(undefined); }}
+                />
+              </div>
+              <Button type="submit" disabled={searching || !email.trim()} className="btn-pill h-11 shrink-0 rounded-full px-5 text-[14px] font-semibold">
+                {searching ? t("Searching...") : t("Find")}
+              </Button>
+            </div>
+            <p className="px-1 text-[12px] leading-snug text-muted-foreground">{t("For privacy, only an exact email finds a person.")}</p>
 
-          <div className="stagger group-list max-h-[320px] overflow-x-hidden overflow-y-auto md:max-h-[420px]">
-            {isLoading && <p className="animate-pulse py-5 text-center text-[15px] text-muted-foreground">{t("Searching...")}</p>}
-            {!isLoading && searchResults.length === 0 && (
-              <p className="flex flex-col items-center gap-2 py-7 text-center text-[15px] text-muted-foreground"><User className="size-5 opacity-60" />{t("No users found.")}</p>
+            {result === null && (
+              <p className="flex flex-col items-center gap-2 rounded-2xl bg-secondary/50 px-4 py-5 text-center text-[14px] text-muted-foreground">
+                <User className="size-5 opacity-60" />
+                {t("No DreamPocket account uses this email. Send them the invite link instead.")}
+              </p>
             )}
-            {searchResults.map((u: any) => {
-              const isPending = pendingMemberIds.has(u["uid"]);
-              return (
-                <div key={u["uid"]} className="flex min-h-[60px] items-center justify-between gap-3 px-4 py-2.5">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <Avatar name={u["username"] || u["email"]} photoURL={u["photoURL"]} size={40} />
-                    <div className="min-w-0">
-                      <p className="truncate text-[15px] font-medium tracking-tight">{u["username"] || t("User")}</p>
-                      <p className="truncate text-[13px] text-muted-foreground">{u["email"]}</p>
-                    </div>
+            {found && (
+              <div className="flex min-h-[60px] items-center justify-between gap-3 rounded-2xl bg-secondary/50 px-4 py-2.5">
+                <div className="flex min-w-0 items-center gap-3">
+                  <Avatar name={found.username || email} photoURL={found.photoURL ?? undefined} size={40} />
+                  <div className="min-w-0">
+                    <p className="truncate text-[15px] font-medium tracking-tight">{found.username || t("User")}</p>
+                    <p className="truncate text-[13px] text-muted-foreground">{email.trim()}</p>
                   </div>
-                  <Button 
-                    size="sm" 
-                    className="btn-pill h-8 shrink-0 rounded-full bg-primary px-4 text-[13px] font-medium text-primary-foreground shadow-none hover:bg-primary/90 hover:shadow-none hover:brightness-100 disabled:bg-secondary disabled:text-muted-foreground disabled:opacity-100"
-                    variant={isPending ? "secondary" : "default"}
-                    onClick={() => addMutation.mutate(u["uid"])}
-                    disabled={addMutation.isPending || isPending}
-                  >
-                    {isPending 
-                      ? t("Pending")
-                      : (addMutation.isPending && addMutation.variables === u["uid"] ? t("Inviting...") : t("Invite"))
-                    }
-                  </Button>
                 </div>
-              );
-            })}
-          </div>
-        </div>
+                {foundState === "member" ? (
+                  <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-medium text-[#0a8a5f]"><CheckCircle2 className="size-4" /> {t("In this group")}</span>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="btn-pill h-8 shrink-0 rounded-full bg-primary px-4 text-[13px] font-medium text-primary-foreground shadow-none hover:bg-primary/90 disabled:bg-secondary disabled:text-muted-foreground disabled:opacity-100"
+                    onClick={() => addMutation.mutate(found.uid)}
+                    disabled={addMutation.isPending || foundState === "pending"}
+                  >
+                    {foundState === "pending" ? t("Pending") : addMutation.isPending ? t("Inviting...") : t("Invite")}
+                  </Button>
+                )}
+              </div>
+            )}
+          </form>
+        ) : (
+          <p className="rounded-2xl bg-secondary/50 px-4 py-4 text-center text-[14px] text-muted-foreground">{t("Only admins can add members to this group.")}</p>
+        )}
       </DialogContent>
     </Dialog>
   );
 }
 
-/** WhatsApp-style group link: share it anywhere; whoever opens it can join this family. */
-function InviteLinkPanel({ familyId, familyName, uid, isOwner }: { familyId: string; familyName: string; uid: string; isOwner: boolean }) {
+/** WhatsApp-style group link + QR code: share it anywhere; whoever opens it can join this group. */
+export function InviteLinkPanel({ familyId, familyName, uid, isOwner }: { familyId: string; familyName: string; uid: string; isOwner: boolean }) {
   const queryClient = useQueryClient();
   const { data: code, isLoading, isError } = useQuery({
     queryKey: ["inviteLink", familyId],
@@ -157,9 +178,23 @@ function InviteLinkPanel({ familyId, familyName, uid, isOwner }: { familyId: str
       queryClient.setQueryData(["inviteLink", familyId], next);
       toast.success(t("New link made. The old link no longer works."));
     },
-    onError: () => toast.error(t("Could not reset the link")),
+    onError: (err) => toast.error(friendlyError(err, t("Could not reset the link"))),
   });
   const url = code ? inviteLinkUrl(code) : "";
+  const [qrOpen, setQrOpen] = useState(false);
+  const [qr, setQr] = useState("");
+  useEffect(() => {
+    if (!qrOpen || !code) return;
+    let live = true;
+    // The QR opens the same link with ?via=qr, so the chat can say "joined using the QR code".
+    import("qrcode")
+      .then((m) => m.toDataURL(`${url}?via=qr`, { width: 480, margin: 1, errorCorrectionLevel: "M", color: { dark: "#0b1410", light: "#ffffff" } }))
+      .then((d) => live && setQr(d))
+      .catch(() => live && setQr(""));
+    return () => {
+      live = false;
+    };
+  }, [qrOpen, code, url]);
   const message = t("Join our \"{family}\" family budget on DreamPocket: {url}", { family: familyName, url });
 
   async function copy() {
@@ -214,9 +249,28 @@ function InviteLinkPanel({ familyId, familyName, uid, isOwner }: { familyId: str
           <Share2 className="size-4" /> {t("Share")}
         </button>
       </div>
-      <div className="mt-2 flex items-center justify-between">
+      {qrOpen && (
+        <div className="mt-3 flex flex-col items-center gap-2 rounded-2xl bg-white p-4 ring-1 ring-black/[0.06]">
+          {qr ? (
+            <img src={qr} alt={t("QR code to join {family}", { family: familyName })} className="size-[220px]" />
+          ) : (
+            <div className="grid size-[220px] place-items-center text-[13px] text-[#5b6168]">{t("Making your link…")}</div>
+          )}
+          <p className="text-center text-[12.5px] leading-snug text-[#5b6168]">{t("Scan with the phone camera to join {family}", { family: familyName })}</p>
+        </div>
+      )}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-1">
         <button type="button" onClick={copy} disabled={!code} className="flex h-9 items-center gap-1.5 rounded-full px-2 text-[13px] font-medium text-primary disabled:opacity-50">
           <Copy className="size-[15px]" /> {t("Copy link")}
+        </button>
+        <button
+          type="button"
+          onClick={() => setQrOpen((o) => !o)}
+          disabled={!code}
+          aria-expanded={qrOpen}
+          className="flex h-9 items-center gap-1.5 rounded-full px-2 text-[13px] font-medium text-primary disabled:opacity-50"
+        >
+          <QrCode className="size-[15px]" /> {qrOpen ? t("Hide QR code") : t("QR code")}
         </button>
         {isOwner && (
           <button

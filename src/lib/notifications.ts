@@ -1,5 +1,5 @@
-import { getToken, onMessage } from "firebase/messaging";
-import { doc, setDoc, deleteDoc, collection, getDocs } from "firebase/firestore";
+import { getToken, deleteToken, onMessage } from "firebase/messaging";
+import { doc, setDoc, deleteDoc, getDoc, collection, getDocs } from "firebase/firestore";
 import { firebaseMessaging, firebaseDb } from "./firebase";
 import { toast } from "sonner";
 import { router } from "@/main";
@@ -56,18 +56,104 @@ async function saveDeviceToken(uid: string, token: string, extra: Record<string,
   );
   try {
     const all = await getDocs(collection(firebaseDb(), `users/${uid}/fcmTokens`));
-    await Promise.all(
-      all.docs
-        .filter((d) => d.id !== token)
-        .filter((d) => {
-          const x = d.data();
-          return (dev && x.deviceId === dev) || (!x.deviceId && x.userAgent === navigator.userAgent);
-        })
-        .map((d) => deleteDoc(d.ref)),
-    );
+    const old = all.docs
+      .filter((d) => d.id !== token)
+      .filter((d) => {
+        const x = d.data();
+        return (dev && x.deviceId === dev) || (!x.deviceId && x.userAgent === navigator.userAgent);
+      });
+    // A replaced token keeps this device's choices (else they fell back to the defaults).
+    const mine = all.docs.find((d) => d.id === token)?.data();
+    const prefs = old.map((d) => d.data()["preferences"]).find(Boolean);
+    if (!extra["preferences"] && !mine?.["preferences"] && prefs) {
+      await setDoc(doc(firebaseDb(), `users/${uid}/fcmTokens`, token), { preferences: prefs }, { merge: true });
+    }
+    await Promise.all(old.map((d) => deleteDoc(d.ref)));
   } catch (e) {
     console.warn("old token cleanup skipped", e);
   }
+}
+
+/* ------------------------------------------------ this device's push state */
+
+/**
+ * Root cause of "the Settings switch turns itself off" (2026-12-13): the switch showed ON only
+ * while a Firestore doc named after the token that getToken() returns RIGHT NOW existed, but
+ * that doc was saved only by refreshPushToken, at most once a calendar day. The Firebase SDK
+ * replaces the token by itself (weekly refresh, browser push-subscription change; even the
+ * switch's own getToken call can do it), and logout deletes the doc while the same-day login
+ * skipped saving it again. Then the switch looked for a doc that was never saved (OFF), the
+ * cron kept pushing to the old token until FCM called it dead and deleted it (no pushes), and
+ * switching OFF was not remembered either (the next day's refresh saved the token again).
+ * Now: the user's choice is kept per device (PUSH_OFF), and syncPushToken saves the CURRENT
+ * token whenever it differs from the last saved one (and repairs a token the server removed).
+ */
+const PUSH_OFF = (uid: string) => `dp-push-off:${uid}`;
+const PUSH_SAVED = (uid: string) => `dp-push-saved:${uid}`;
+
+function store(key: string, value?: string | null): string | null {
+  try {
+    if (value === undefined) return localStorage.getItem(key);
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    /* storage blocked */
+  }
+  return null;
+}
+
+/** True when the user switched push OFF on this device (kept until they switch it on again). */
+export const pushTurnedOff = (uid: string) => store(PUSH_OFF(uid)) === "1";
+
+/** "<token>|<YYYY-MM-DD>" of the last save; one value per day keeps the doc's updatedAt fresh. */
+const savedMark = (token: string) => `${token}|${new Date().toISOString().slice(0, 10)}`;
+
+let tokenInFlight: Promise<string | null> | null = null;
+/**
+ * This device's current FCM token, always for the same service worker registration. Calls at
+ * the same time share one getToken (two parallel calls could each refresh the token).
+ * Never asks for permission (getToken would show the popup while permission is "default").
+ */
+async function currentToken(): Promise<string | null> {
+  if (pushStatus() !== "granted") return null;
+  tokenInFlight ??= (async () => {
+    const messaging = await firebaseMessaging();
+    const vapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY;
+    if (!messaging || !vapidKey) return null;
+    const registration = await navigator.serviceWorker.ready;
+    return (await getToken(messaging, { vapidKey, serviceWorkerRegistration: registration })) || null;
+  })().finally(() => {
+    tokenInFlight = null;
+  });
+  return tokenInFlight;
+}
+
+/**
+ * Keeps this device's CURRENT token saved for the user while push is allowed and not switched
+ * off here. Saves when the token changed since the last save (or once a day); when a token we
+ * saved before is gone from Firestore (the cron deletes tokens FCM calls dead), gets a fresh
+ * token first. Returns the token now saved, or null (off, not allowed, or failed).
+ */
+export async function syncPushToken(uid: string, force = false): Promise<string | null> {
+  if (pushStatus() !== "granted" || pushTurnedOff(uid)) return null;
+  let token = await currentToken();
+  if (!token) return null;
+  const saved = store(PUSH_SAVED(uid));
+  if (!force && saved === savedMark(token)) return token;
+  if (saved?.startsWith(`${token}|`)) {
+    const still = await getDoc(doc(firebaseDb(), `users/${uid}/fcmTokens`, token));
+    if (!still.exists()) {
+      const messaging = await firebaseMessaging();
+      if (messaging) {
+        await deleteToken(messaging).catch(() => false);
+        token = await currentToken();
+        if (!token) return null;
+      }
+    }
+  }
+  await saveDeviceToken(uid, token, {});
+  store(PUSH_SAVED(uid), savedMark(token));
+  return token;
 }
 
 /** Why the last enablePush failed (shown in the Settings error toast). */
@@ -102,11 +188,8 @@ async function registerDeviceToken(uid: string, preferences: NotificationPrefere
     return false;
   }
   await saveDeviceToken(uid, token, { createdAt: new Date().toISOString(), preferences });
-  try {
-    localStorage.setItem(`dp-push-token-v2-${uid}`, new Date().toISOString().slice(0, 10));
-  } catch {
-    /* ignore */
-  }
+  store(PUSH_OFF(uid), null);
+  store(PUSH_SAVED(uid), savedMark(token));
   return true;
 }
 
@@ -171,17 +254,16 @@ export function pushHelp(status: EnablePushResult): string {
   }
 }
 
-export async function disableNotifications(uid: string) {
+/**
+ * Stops pushes to this device for this user (deletes the saved token).
+ * byUser = the Settings switch: remembered, so nothing saves the token again until the user
+ * switches it on. Logout passes false: the next login on this device saves it again.
+ */
+export async function disableNotifications(uid: string, byUser = false) {
+  if (byUser) store(PUSH_OFF(uid), "1");
+  store(PUSH_SAVED(uid), null);
   try {
-    const messaging = await firebaseMessaging();
-    if (!messaging) return;
-    
-    const registration = await navigator.serviceWorker.getRegistration();
-    const token = await getToken(messaging, { 
-      vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY,
-      serviceWorkerRegistration: registration,
-    });
-
+    const token = await currentToken();
     if (token) {
       // Delete the token from Firestore
       const tokenDocRef = doc(firebaseDb(), `users/${uid}/fcmTokens`, token);
@@ -210,7 +292,8 @@ export async function setupForegroundMessageListener(uid?: string) {
       action: url ? {
         label: t("View"),
         onClick: () => {
-          router.navigate({ to: url });
+          // href (not to): the url may carry ?search, e.g. /family-budget/<id>?week=...
+          void router.navigate({ href: url });
         }
       } : undefined
     });
@@ -252,24 +335,12 @@ export function pushStatus(): PushStatus {
 }
 
 /**
- * Keeps this device's push token saved while permission is granted (tokens rotate; the
- * cron only reaches saved tokens). Silent, at most once a day per device.
+ * Keeps this device's push token saved while permission is granted and push is not switched
+ * off here (tokens rotate; the cron only reaches saved tokens). Silent; see syncPushToken.
  */
 export async function refreshPushToken(uid: string) {
   try {
-    if (pushStatus() !== "granted") return;
-    // v2: re-save once with a device id so the old duplicate tokens are cleaned up.
-    const key = `dp-push-token-v2-${uid}`;
-    const today = new Date().toISOString().slice(0, 10);
-    if (localStorage.getItem(key) === today) return;
-    const messaging = await firebaseMessaging();
-    const vapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY;
-    if (!messaging || !vapidKey) return;
-    const registration = await navigator.serviceWorker.ready;
-    const token = await getToken(messaging, { vapidKey, serviceWorkerRegistration: registration });
-    if (!token) return;
-    await saveDeviceToken(uid, token, {});
-    localStorage.setItem(key, today);
+    await syncPushToken(uid);
   } catch (e) {
     console.warn("push token refresh skipped", e);
   }

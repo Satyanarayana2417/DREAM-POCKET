@@ -10,6 +10,7 @@ import {
 } from "firebase/firestore";
 
 import { firebaseAuth, firebaseDb, appCheckHeaders } from "./firebase";
+import { assertOnline, friendlyError } from "./net-errors";
 import { todayISO } from "./expense-utils";
 import { getLanguage, t } from "./i18n";
 
@@ -100,11 +101,19 @@ export async function askDreamAI(
 ): Promise<{ answer: string; chart: DreamChart | null }> {
   const user = firebaseAuth().currentUser;
   if (!user) throw new Error(t("Please sign in again."));
-  const token = await user.getIdToken();
+  assertOnline();
+  let token: string;
+  try {
+    token = await user.getIdToken();
+  } catch (err) {
+    throw new Error(friendlyError(err, t("Please sign in again.")));
+  }
   let res: Response;
   try {
     res = await fetch("/api/dream-ai", {
       method: "POST",
+      // A dead connection can leave the request hanging: stop after 60 s.
+      signal: AbortSignal.timeout?.(60_000),
       headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...(await appCheckHeaders()) },
       body: JSON.stringify({
         question,
@@ -113,14 +122,15 @@ export async function askDreamAI(
         history: history.slice(-6).map((m) => ({ role: m.role, text: m.text })),
       }),
     });
-  } catch {
+  } catch (err) {
+    if ((err as Error)?.name === "TimeoutError") throw new Error(t("That took too long. Please try again."));
     throw new Error(t("You seem to be offline. Check your internet and try again."));
   }
   const type = res.headers.get("content-type") || "";
   if (!type.includes("application/json")) {
     throw new Error(t("Dream AI is not available here yet. Please try on the live app."));
   }
-  const body = (await res.json()) as { answer?: string; chart?: DreamChart | null; error?: string };
+  const body = (await res.json().catch(() => ({}))) as { answer?: string; chart?: DreamChart | null; error?: string };
   if (!res.ok || !body.answer) throw new Error(body.error || t("Dream AI could not answer. Try again."));
   return { answer: body.answer, chart: body.chart ?? null };
 }

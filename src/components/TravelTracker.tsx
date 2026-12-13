@@ -94,7 +94,7 @@ function PayBlock({ week, upiId, onPay }: { week: TravelWeek; upiId?: string; on
         </>
       ) : (
         <p className="mt-3 rounded-xl bg-amber-500/10 px-3 py-2 text-[12.5px] leading-snug text-amber-800 dark:text-amber-200">
-          {t("No UPI ID yet. The group owner can add it in Group info → Travel Tracker.")}
+          {t("No UPI ID yet. The group admin can add it in Group info → Travel Tracker.")}
         </p>
       )}
       <p className="mt-2.5 flex items-start justify-center gap-1.5 text-center text-[12px] leading-snug text-muted-foreground">

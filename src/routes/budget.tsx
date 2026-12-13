@@ -31,6 +31,7 @@ import {
 
 import { useAuth } from "@/lib/auth";
 import { dateLocale, t, tCategory } from "@/lib/i18n";
+import { friendlyError } from "@/lib/net-errors";
 import { fetchBudgets, fetchExpenses, saveBudget } from "@/lib/data";
 import {
   budgetStatus,
@@ -242,7 +243,7 @@ function BudgetRoute() {
       setIsEditing(false);
     },
     onError: (error: any) => {
-      toast.error(error.message || t("Failed to save budget"));
+      toast.error(friendlyError(error, error?.message || t("Failed to save budget")));
     },
   });
 

@@ -33,6 +33,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { t, tk } from "@/lib/i18n";
+import { friendlyError, netWrite } from "@/lib/net-errors";
 
 export const Route = createFileRoute("/edit-profile")({
   component: EditProfilePage,
@@ -99,13 +100,13 @@ function EditProfilePage() {
       const { url } = await uploadToCloudinary(file);
 
       await updateProfile(user, { photoURL: url });
-      await updateUserDoc(user.uid, { photoURL: url });
+      await netWrite(() => updateUserDoc(user.uid, { photoURL: url }));
       await refreshProfile();
 
       toast.success(t("Profile photo updated!"));
     } catch (err: any) {
       console.error("Profile picture upload error:", err);
-      toast.error(err?.message || t("Failed to upload photo. Please try again."));
+      toast.error(friendlyError(err, err?.message || t("Failed to upload photo. Please try again.")));
     } finally {
       setIsUploading(false);
     }
@@ -114,14 +115,14 @@ function EditProfilePage() {
   const saveField = async (updates: Record<string, any>, successMsg: string) => {
     if (!user) return;
     try {
-      await updateUserDoc(user.uid, updates);
+      await netWrite(() => updateUserDoc(user.uid, updates));
       if (updates["username"]) {
         await updateProfile(user, { displayName: updates["username"] });
       }
       await refreshProfile();
       toast.success(successMsg);
     } catch (err: any) {
-      toast.error(err?.message || t("Failed to update profile"));
+      toast.error(friendlyError(err, err?.message || t("Failed to update profile")));
     }
   };
 

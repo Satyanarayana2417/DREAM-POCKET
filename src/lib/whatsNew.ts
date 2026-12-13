@@ -1,11 +1,12 @@
 import { tk } from "@/lib/i18n";
 
 /**
- * The app version shown in What's New and saved with a rating. Bump it (and add an entry below,
- * newest first) whenever a release brings something users will notice.
+ * The app version shown in What's New and saved with a rating lives in appVersion.ts (the build
+ * also publishes it as /version.json for the update notices). Bump it there and add an entry
+ * below, newest first, whenever a release brings something users will notice.
  * Built from the repo's git history (`git log`), features only, in plain words.
  */
-export const APP_VERSION = "2.7.0";
+export { APP_VERSION } from "./appVersion";
 
 export type WhatsNewEntry = {
   version: string;
@@ -16,6 +17,19 @@ export type WhatsNewEntry = {
 };
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    version: "2.8.0",
+    date: "2026-12-13",
+    items: [
+      tk("Groups now show who joined and how, and the admin can send earlier history to new members"),
+      tk("Group permissions: the admin chooses who can add expenses, invite people or edit the group"),
+      tk("Invite people with a link or a QR code, and turn on approval for new members"),
+      tk("Anyone can exit or report a group from the group menu"),
+      tk("Scan a group's QR code from Invitations to join it"),
+      tk("Chat themes: pick your own chat wallpaper for light mode and for dark mode"),
+      tk("Clear messages when you are offline, and daily reminders that open the right page"),
+    ],
+  },
   {
     version: "2.7.0",
     date: "2026-12-08",

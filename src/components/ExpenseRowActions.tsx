@@ -16,6 +16,7 @@ import {
 import { removeExpense } from "@/lib/data";
 import { formatDisplayDate, formatINR, type Expense } from "@/lib/expense-utils";
 import { t } from "@/lib/i18n";
+import { friendlyError, netWrite } from "@/lib/net-errors";
 
 const LONG_PRESS_MS = 500;
 
@@ -65,13 +66,13 @@ export function ExpenseRowActions({
   const remove = async () => {
     setDeleting(true);
     try {
-      await removeExpense(expense.id);
+      await netWrite(() => removeExpense(expense.id));
       sessionStorage.removeItem("expense_" + expense.id);
       await qc.invalidateQueries({ queryKey: ["expenses"] }); // History, Home, Budget and Reports
       setAskDelete(false);
       toast.success(t("Expense deleted"));
-    } catch {
-      toast.error(t("Couldn't delete this expense. Check your internet and try again."));
+    } catch (err) {
+      toast.error(friendlyError(err, t("Couldn't delete this expense. Check your internet and try again.")));
     } finally {
       setDeleting(false);
     }

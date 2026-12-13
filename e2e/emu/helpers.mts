@@ -93,6 +93,9 @@ export function deviceOpts(engine: "webkit" | "chromium", width: number, dark = 
 
 /** Signs in through the real login page. Login v2 shows "Continue with Email" first. */
 export async function login(page: any, p: { email: string; password: string }) {
+  // The 2-second opening animation replays on a reload within 8 s and would cover the page
+  // while a test taps it; mark it as played long ago (LaunchIntro.tsx, key dp-intro-played).
+  await page.addInitScript(() => { try { sessionStorage.setItem("dp-intro-played", "1"); } catch {} });
   await openLogin(page, p);
   await page.waitForURL((u: URL) => !u.pathname.startsWith("/login"), { timeout: 20000 });
 }

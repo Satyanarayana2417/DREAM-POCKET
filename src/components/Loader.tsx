@@ -26,8 +26,8 @@ export function FullPageLoader({ label = t("Loading…") }: { label?: string }) 
     };
   }, [isInitialBoot]);
 
-  // First app open (signing in, first data): no splash or animation, just the plain background
-  // for the moment it takes, so the app opens straight away.
+  // First app open (signing in, first data): just the plain background. The launch intro
+  // (LaunchIntro) plays on top and waits for this loader, so there is one animation, once.
   if (isInitialBoot) {
     return <div aria-hidden className="fixed inset-0 z-[100] bg-background" />;
   }

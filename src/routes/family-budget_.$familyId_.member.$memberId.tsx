@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { Switch } from "@/components/ui/switch";
 import { historyCutoff, historyLimited, visibleExpenses } from "@/lib/family-history";
+import { canDo } from "@/lib/group-perms";
 
 import { AppShell, Avatar } from "@/components/AppShell";
 import { BackButton } from "@/components/BackButton";
@@ -47,7 +48,7 @@ function MemberProfileRoute() {
 
   const { data: usersInfo = [] } = useQuery({
     queryKey: ["usersInfo", [memberId]],
-    queryFn: () => fetchUsersByIds([memberId]),
+    queryFn: () => fetchUsersByIds([memberId], familyId),
     enabled: !!memberId,
   });
 
@@ -83,8 +84,8 @@ function MemberProfileRoute() {
   // Late joiners only see expenses added since they joined (src/lib/family-history.ts)
   const allExpenses = visibleExpenses(everyExpense, historyCutoff(user?.uid, family, members));
   const isOwnerViewing = family.ownerId === user?.uid;
-  const canShareHistory = isOwnerViewing && historyLimited(memberInfo, family.ownerId);
-  const historyShared = memberInfo.historyFrom === "all";
+  const canShareHistory = canDo(family, user?.uid, "sendHistory") && historyLimited(memberInfo, family.ownerId);
+  const historyShared = !!memberInfo.historyFrom;
 
   async function toggleHistory(share: boolean) {
     setHistorySaving(true);
@@ -156,7 +157,7 @@ function MemberProfileRoute() {
           </div>
           <div className="mt-4 min-w-0 max-w-full">
             <h1 className="truncate text-[28px] leading-tight font-semibold tracking-tight md:text-[56px] md:leading-[1.07] md:tracking-[-0.025em] lg:text-[64px]">{userInfo["username"]}</h1>
-            <p className="mt-1.5 inline-flex rounded-full bg-secondary px-2.5 py-0.5 text-[12px] md:mt-4 md:px-4 md:py-1 md:text-[15px] font-medium text-muted-foreground capitalize">{memberInfo.role === "owner" ? t("Owner") : memberInfo.role === "member" ? t("Member") : memberInfo.role}</p>
+            <p className="mt-1.5 inline-flex rounded-full bg-secondary px-2.5 py-0.5 text-[12px] md:mt-4 md:px-4 md:py-1 md:text-[15px] font-medium text-muted-foreground capitalize">{memberInfo.role === "owner" ? t("Admin") : memberInfo.role === "member" ? t("Member") : memberInfo.role}</p>
           </div>
           {isMe && (
             <SetFamilyMemberBudgetDialog familyId={familyId} month={selectedMonth} currentBudget={memberBudgetAmount} />
@@ -177,8 +178,8 @@ function MemberProfileRoute() {
                 </div>
                 <p className="mt-1 text-[13px] leading-snug text-muted-foreground md:text-[15px]">
                   {memberInfo.joinedAt?.seconds
-                    ? t("{name} joined on {date}.", { name: userInfo["username"], date: formatDate(memberInfo.joinedAt.seconds * 1000, { day: "2-digit", month: "short", year: "numeric" }) })
-                    : t("{name} joined on a later date.", { name: userInfo["username"] })}{" "}
+                    ? t("{name} joined on {date}.", { name: userInfo["username"] || t("Member"), date: formatDate(memberInfo.joinedAt.seconds * 1000, { day: "2-digit", month: "short", year: "numeric" }) })
+                    : t("{name} joined on a later date.", { name: userInfo["username"] || t("Member") })}{" "}
                   {historyShared
                     ? t("They can see all expenses, including the ones added before they joined.")
                     : t("They only see expenses added after that. Turn this on to show them the earlier ones too. Other members are not affected.")}
@@ -235,7 +236,7 @@ function MemberProfileRoute() {
         {/* Personal timeline */}
         <section>
           <div className="mb-2.5 flex items-center justify-between gap-3 px-1 md:mb-6">
-            <h2 className="section-title min-w-0 truncate md:text-[40px] md:leading-[1.1] md:tracking-[-0.02em]">{t("{name}'s Expenses", { name: userInfo["username"] })}</h2>
+            <h2 className="section-title min-w-0 truncate md:text-[40px] md:leading-[1.1] md:tracking-[-0.02em]">{t("{name}'s Expenses", { name: userInfo["username"] || t("Member") })}</h2>
             <Calendar className="size-4 shrink-0 text-muted-foreground" />
           </div>
 
@@ -244,7 +245,7 @@ function MemberProfileRoute() {
               <div className="mb-3 grid size-12 place-items-center rounded-2xl bg-secondary text-muted-foreground">
                 <ArrowDownCircle className="size-6 stroke-[1.8]" />
               </div>
-              <p className="max-w-[260px] text-[15px] text-muted-foreground">{t("No expenses added by {name} for this month.", { name: userInfo["username"] })}</p>
+              <p className="max-w-[260px] text-[15px] text-muted-foreground">{t("No expenses added by {name} for this month.", { name: userInfo["username"] || t("Member") })}</p>
             </div>
           ) : (
             <div className="surface relative p-1.5 md:rounded-[28px] md:p-3">
@@ -269,7 +270,7 @@ function MemberProfileRoute() {
                           {tCategory(exp.category)} • {formatDisplayDate(exp.date)}
                         </p>
                         <p className="mt-0.5 truncate text-[12px] text-primary">
-                          {t("Added by {name}", { name: userInfo["username"] })}
+                          {t("Added by {name}", { name: userInfo["username"] || t("Member") })}
                         </p>
                       </div>
                       <p className="num shrink-0 text-right text-[15px] font-semibold text-foreground md:text-[19px]">{formatINR(exp.amount)}</p>

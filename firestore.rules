@@ -8,6 +8,13 @@ rules_version = '2';
 // another person's inbox (api/family-push.ts does that with the service account).
 // Tested with `npm run test:rules` (Firestore emulator, scripts/test-firestore-rules.mts):
 // every app action must pass and every attack must fail. Change both together.
+// v4 (2026-12-13, Chat K): group permissions (families.perms, WhatsApp "Group permissions"), system
+// events (families/{id}/events, server-written), join requests when admins approve new members,
+// group reports, history sent from a chosen date (members.historyFrom = timestamp). Security audit
+// run-2: (a) the family doc is no longer readable by link holders (it carries the current code), old
+// links are readable only while active; (b) users/{uid} is private, names/photos live in
+// profiles/{uid} (get by id only, no listing), people are found by exact email on the server;
+// (c) a travel payment may only pay current members.
 // The server (api/cron/notify.ts, api/family-push.ts) uses the service account and skips these rules.
 
 service cloud.firestore {
@@ -66,6 +73,28 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/familyInviteLinks/$(f.inviteCode)).data.familyId == fid;
     }
 
+    // Group permissions (WhatsApp "Group permissions"). Missing = the default shown in the app.
+    function permOf(f, key, dflt) {
+      return f.get('perms', {}).get(key, dflt) == true;
+    }
+
+    // The admin (ownerId), or a member when the group's permission allows it.
+    function canDo(f, key, dflt) {
+      return f.ownerId == request.auth.uid
+        || (request.auth.uid in f.memberIds && permOf(f, key, dflt));
+    }
+
+    function permsOk(p) {
+      return p is map
+        && p.keys().hasOnly(['editInfo', 'sendExpenses', 'addMembers', 'sendHistory', 'inviteLink', 'approveMembers'])
+        && p.get('editInfo', false) is bool
+        && p.get('sendExpenses', true) is bool
+        && p.get('addMembers', true) is bool
+        && p.get('sendHistory', false) is bool
+        && p.get('inviteLink', true) is bool
+        && p.get('approveMembers', false) is bool;
+    }
+
     // The caller's own member row in a family.
     function myRowPath(fid) {
       return /databases/$(database)/documents/families/$(fid)/members/$(request.auth.uid);
@@ -83,6 +112,14 @@ service cloud.firestore {
         || get(myRowPath(fid)).data.joinedAt < timestamp.date(2026, 12, 6);
     }
 
+    // A limited member sees what was added since joining, or since the date the history was sent
+    // from (historyFrom timestamp). Queries must ask for `>= ` exactly that time.
+    function sinceOk(fid, t) {
+      let row = get(myRowPath(fid)).data;
+      return t >= row.joinedAt
+        || (row.get('historyFrom', null) is timestamp && t >= row.historyFrom);
+    }
+
     /* ---------------------------------------------------------------- users */
 
     // A user doc may only carry the email the person signed in with (stops someone posing as
@@ -97,9 +134,10 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      // Profiles (name, email, photo) are read by family screens and the "Add member" search.
-      allow get: if isSelf(userId) || verified();
-      allow list: if verified();
+      // Private (email, phone, settings). Other people see profiles/{uid}; "Add member" finds a
+      // person by exact email on the server (api/family-push.ts "find-user").
+      allow get: if isSelf(userId);
+      allow list: if signedIn() && resource.data.uid == request.auth.uid;
       allow create: if isSelf(userId)
         && request.resource.data.uid == userId
         && emailOk(request.resource.data)
@@ -123,6 +161,22 @@ service cloud.firestore {
       match /notifications/{noteId} {
         allow read, write: if isSelf(userId);
       }
+    }
+
+    // Public profile: only the name and photo, read one by one (group members, inviters).
+    function profileOk(d, uid) {
+      return d.keys().hasOnly(['uid', 'username', 'photoURL', 'updatedAt'])
+        && d.uid == uid
+        && d.get('username', '') is string && d.get('username', '').size() <= 100
+        && (d.get('photoURL', null) == null
+            || (d.photoURL is string && d.photoURL.size() <= 1000 && d.photoURL.matches('https://.+')));
+    }
+
+    match /profiles/{userId} {
+      allow get: if isSelf(userId) || verified();
+      allow list: if false;
+      allow create, update: if isSelf(userId) && profileOk(request.resource.data, userId);
+      allow delete: if isSelf(userId);
     }
 
     /* ------------------------------------------------ personal money (owner only) */
@@ -183,29 +237,39 @@ service cloud.firestore {
         && u.matches('https://res[.]cloudinary[.]com/dnpc9cgta/image/upload/[A-Za-z0-9_./,:%=-]+');
     }
 
-    // Owner: rename, photo, invite, links, Travel Tracker. Cannot hand the group away or add people
-    // without their consent (people join by accepting or by link), and touches only these fields.
+    function infoOk(a) {
+      return a.familyName is string && a.familyName.size() > 0 && a.familyName.size() <= 100
+        && (!('photoUrl' in a) || photoOk(a.photoUrl));
+    }
+
+    // Admin (owner): rename, photo, invite, links, Travel Tracker, permissions. Cannot hand the group
+    // away or add people without their consent (people join by accepting, by link, or are approved
+    // by the server), and touches only these fields.
     function ownerEdit(fid) {
       let b = resource.data;
       let a = request.resource.data;
       return b.ownerId == request.auth.uid
         && a.ownerId == b.ownerId
-        && changed().hasOnly(['familyName', 'photoUrl', 'memberIds', 'pendingMemberIds', 'inviteCode', 'travel', 'updatedAt'])
+        && changed().hasOnly(['familyName', 'photoUrl', 'memberIds', 'pendingMemberIds', 'inviteCode', 'travel', 'perms', 'updatedAt'])
         && a.memberIds.toSet().difference(b.memberIds.toSet()).size() == 0
         && (!('familyName' in changed()) || (a.familyName is string && a.familyName.size() > 0 && a.familyName.size() <= 100))
         && (!('photoUrl' in changed()) || !('photoUrl' in a) || photoOk(a.photoUrl))
         && (!('inviteCode' in changed()) || linkOpen(a, fid))
-        && (!('travel' in changed()) || travelOk(a));
+        && (!('travel' in changed()) || travelOk(a))
+        && (!('perms' in changed()) || permsOk(a.perms));
     }
 
-    // Member: invite someone (pending list only grows) or make the join link.
+    // Member, as far as the group's permissions allow: invite someone (pending list only grows),
+    // make the join link, change the group name / photo.
     function memberEdit(fid) {
       let b = resource.data;
       let a = request.resource.data;
       return request.auth.uid in b.memberIds
-        && changed().hasOnly(['pendingMemberIds', 'inviteCode', 'updatedAt'])
+        && changed().hasOnly(['pendingMemberIds', 'inviteCode', 'familyName', 'photoUrl', 'updatedAt'])
         && a.get('pendingMemberIds', []).toSet().hasAll(b.get('pendingMemberIds', []))
-        && (!('inviteCode' in changed()) || linkOpen(a, fid));
+        && (!('pendingMemberIds' in changed()) || permOf(b, 'addMembers', true))
+        && (!('inviteCode' in changed()) || (permOf(b, 'inviteLink', true) && linkOpen(a, fid)))
+        && (!(('familyName' in changed()) || ('photoUrl' in changed())) || (permOf(b, 'editInfo', false) && infoOk(a)));
     }
 
     // Accepting an invitation or joining by link: adds only yourself, together with your member
@@ -221,7 +285,8 @@ service cloud.firestore {
         && existsAfter(myRowPath(fid))
         && getAfter(myRowPath(fid)).data.joinedAt == request.time
         && (me in b.get('pendingMemberIds', []) || me in b.memberIds
-            || (linkOpen(b, fid) && getAfter(myRowPath(fid)).data.get('inviteCode', '') == b.inviteCode));
+            || (linkOpen(b, fid) && !permOf(b, 'approveMembers', false)
+                && getAfter(myRowPath(fid)).data.get('inviteCode', '') == b.inviteCode));
     }
 
     // Declining: removes only yourself from the pending list.
@@ -248,12 +313,29 @@ service cloud.firestore {
             || (d.role == 'member' && f.ownerId != request.auth.uid));
     }
 
-    // "Share earlier history" switch: owner only, and only that one field.
-    function ownerSetsHistory(fid, mid) {
-      return isFamOwner(fid)
+    // "Send history": the admin (or members, when the group allows it), only that one field:
+    // everything ('all') or from a date (timestamp, not in the future).
+    function setsHistory(fid, mid) {
+      let h = request.resource.data.get('historyFrom', null);
+      return verified() && canDo(fam(fid), 'sendHistory', false)
         && mid != request.auth.uid
         && changed().hasOnly(['historyFrom'])
-        && (!('historyFrom' in request.resource.data) || request.resource.data.historyFrom == 'all');
+        && (h == null || h == 'all' || (h is timestamp && h <= request.time));
+    }
+
+    // Join request (admins approve new members): only while that is on, with the current link
+    // code, for yourself. The server adds you when the admin approves.
+    function joinRequestOk(fid) {
+      let f = fam(fid);
+      let d = request.resource.data;
+      return d.keys().hasOnly(['userId', 'inviteCode', 'via', 'createdAt'])
+        && d.userId == request.auth.uid
+        && d.createdAt == request.time
+        && d.via in ['link', 'qr']
+        && permOf(f, 'approveMembers', false)
+        && !(request.auth.uid in f.memberIds)
+        && linkOpen(f, fid)
+        && d.inviteCode == f.inviteCode;
     }
 
     function isPayer(fid) {
@@ -263,7 +345,7 @@ service cloud.firestore {
 
     // "Payment Done": adds exactly one payment by the caller, keeps every earlier payment as it
     // was, and marks only expenses that were not paid yet.
-    function paymentOk(weekId) {
+    function paymentOk(fid, weekId) {
       let b = resource == null ? {} : resource.data;
       let a = request.resource.data;
       let n = b.get('payments', []).size();
@@ -274,17 +356,19 @@ service cloud.firestore {
         && (n == 0 || a.payments[0:n] == b.get('payments', []))
         && p.by == request.auth.uid
         && p.amount is number
+        && p.get('perMember', {}) is map
+        && fam(fid).memberIds.toSet().hasAll(p.get('perMember', {}).keys())
         && p.ids is list && p.ids.size() > 0
         && !b.get('paidIds', []).toSet().hasAny(p.ids)
         && a.paidIds.toSet() == b.get('paidIds', []).toSet().union(p.ids.toSet());
     }
 
     match /families/{familyId} {
-      // Members, invited people, and someone holding the family's open join link.
+      // Members and invited people. Not link holders: the doc carries the current link code, so a
+      // reset link must not reveal the new one (the join page reads familyInviteLinks/{code}).
       allow get: if verified() && (resource == null
         || request.auth.uid in resource.data.memberIds
-        || request.auth.uid in resource.data.get('pendingMemberIds', [])
-        || linkOpen(resource.data, familyId));
+        || request.auth.uid in resource.data.get('pendingMemberIds', []));
       allow list: if verified() && request.auth.uid in resource.data.memberIds;
       allow create: if verified() && newFamilyOk();
       allow update: if verified() && (ownerEdit(familyId) || memberEdit(familyId) || selfJoin(familyId) || selfDecline());
@@ -294,7 +378,7 @@ service cloud.firestore {
         allow read: if isMember(familyId);
         allow create: if verified() && memberId == request.auth.uid && newMemberOk(familyId);
         // Re-accepting overwrites your own row: same role, joined time = now (never earlier).
-        allow update: if verified() && (ownerSetsHistory(familyId, memberId)
+        allow update: if verified() && (setsHistory(familyId, memberId)
           || (memberId == request.auth.uid && resource.data.role == request.resource.data.role
               && newMemberOk(familyId)));
         allow delete: if false;
@@ -303,8 +387,9 @@ service cloud.firestore {
       match /expenses/{expenseId} {
         // Late joiners: only `createdAt >= joinedAt` (queries must ask for exactly that).
         allow read: if isMember(familyId) && (seesAllHistory(familyId)
-          || resource.data.createdAt >= get(myRowPath(familyId)).data.joinedAt);
+          || sinceOk(familyId, resource.data.createdAt));
         allow create: if isMember(familyId)
+          && canDo(fam(familyId), 'sendExpenses', true)
           && request.resource.data.addedBy == request.auth.uid
           && request.resource.data.familyId == familyId;
         allow update: if isMember(familyId)
@@ -317,12 +402,50 @@ service cloud.firestore {
 
       match /travelWeeks/{weekId} {
         allow read: if isMember(familyId);
-        allow create, update: if isMember(familyId) && isPayer(familyId) && paymentOk(weekId);
+        allow create, update: if isMember(familyId) && isPayer(familyId) && paymentOk(familyId, weekId);
         allow delete: if false;
+      }
+
+      // "Ravi added Sita", "Sita joined using this group's invite link", "Ravi sent Sita message
+      // history that starts on ...". Written only by the server (api/family-push.ts).
+      match /events/{eventId} {
+        allow read: if isMember(familyId) && (seesAllHistory(familyId)
+          || sinceOk(familyId, resource.data.at));
+        allow write: if false;
+      }
+
+      match /joinRequests/{requesterId} {
+        allow get: if isSelf(requesterId) || isFamOwner(familyId);
+        allow list: if isFamOwner(familyId);
+        allow create: if verified() && requesterId == request.auth.uid && joinRequestOk(familyId);
+        // Cancel your own request. The admin approves / declines through the server.
+        allow delete: if isSelf(requesterId);
+        allow update: if false;
       }
     }
 
+    // "Report group": kept for the app's team (read in the Firebase console), never shown in the app.
+    match /groupReports/{reportId} {
+      allow create: if verified()
+        && request.resource.data.keys().hasOnly(['familyId', 'familyName', 'reporterId', 'reason', 'text', 'createdAt'])
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.reason in ['spam', 'scam', 'abuse', 'other']
+        && request.resource.data.get('text', '') is string
+        && request.resource.data.get('text', '').size() <= 500
+        && request.resource.data.get('familyName', '') is string
+        && request.resource.data.get('familyName', '').size() <= 100
+        && request.resource.data.createdAt == request.time
+        && isMember(request.resource.data.familyId);
+      allow read, update, delete: if false;
+    }
+
     /* ------------------------------------------------------ invitations and links */
+
+    function linkSynced(l, f) {
+      return l.familyName == f.familyName
+        && l.get('photoUrl', null) == f.get('photoUrl', null)
+        && l.get('approve', false) == permOf(f, 'approveMembers', false);
+    }
 
     match /familyInvitations/{invitationId} {
       allow get: if verified() && (resource == null
@@ -337,6 +460,7 @@ service cloud.firestore {
         && request.resource.data.invitedUserId is string
         && request.resource.data.invitedUserId != request.auth.uid
         && isMember(request.resource.data.familyId)
+        && canDo(fam(request.resource.data.familyId), 'addMembers', true)
         && request.resource.data.familyName == fam(request.resource.data.familyId).familyName;
       // Only the invited person answers, and only with accepted / declined.
       allow update: if verified() && resource.data.invitedUserId == request.auth.uid
@@ -346,24 +470,34 @@ service cloud.firestore {
     }
 
     // familyInviteLinks/{code}: the 12-character code is the secret. The join page reads it
-    // before the visitor signs in, so a single read by exact code is open; listing is not.
+    // before the visitor signs in, so a single read by exact code is open while the link is on;
+    // a reset (off) link only to the group's members. Listing is never allowed.
     match /familyInviteLinks/{code} {
-      allow get: if true;
+      allow get: if resource == null || resource.data.active == true
+        || (verified() && isMember(resource.data.familyId));
       allow list: if false;
       allow create: if verified()
         && code.matches('[A-Za-z0-9]{12,40}')
-        && request.resource.data.keys().hasOnly(['familyId', 'familyName', 'createdBy', 'createdByName', 'active', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['familyId', 'familyName', 'photoUrl', 'approve', 'createdBy', 'createdByName', 'active', 'createdAt'])
+        && (!('photoUrl' in request.resource.data) || photoOk(request.resource.data.photoUrl))
+        && request.resource.data.get('approve', false) is bool
+        && canDo(fam(request.resource.data.familyId), 'inviteLink', true)
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.active == true
         && request.resource.data.get('createdByName', '') is string
         && request.resource.data.get('createdByName', '').size() <= 100
         && isMember(request.resource.data.familyId)
         && request.resource.data.familyName == fam(request.resource.data.familyId).familyName;
-      // "Reset link": switch it off (link maker or group owner).
-      allow update: if verified()
-        && changed().hasOnly(['active'])
-        && request.resource.data.active == false
-        && (resource.data.createdBy == request.auth.uid || isFamOwner(resource.data.familyId));
+      // "Reset link": switch it off (link maker or group admin). Or copy the group's current name,
+      // photo and approval setting onto the open link (same batch as the group change).
+      allow update: if verified() && (
+        (changed().hasOnly(['active'])
+          && request.resource.data.active == false
+          && (resource.data.createdBy == request.auth.uid || isFamOwner(resource.data.familyId)))
+        || (changed().hasOnly(['familyName', 'photoUrl', 'approve'])
+          && resource.data.active == true
+          && isMember(resource.data.familyId)
+          && linkSynced(request.resource.data, getAfter(famPath(resource.data.familyId)).data)));
       allow delete: if false;
     }
 

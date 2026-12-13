@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Star, Check, ChevronRight, MessageSquare, AlertTriangle, Mail, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { t, tk } from "@/lib/i18n";
+import { friendlyError, netWrite } from "@/lib/net-errors";
 import { useAuth } from "@/lib/auth";
 import { fetchAppRating, saveAppRating } from "@/lib/appRating";
 import { PageShell, Hl, matches, EmptySearch, SectionLabel } from "@/components/legal/PageShell";
@@ -47,11 +48,11 @@ function RatePage() {
     if (!uid || !stars) return;
     setSaving(true);
     try {
-      await saveAppRating(uid, stars, comment);
+      await netWrite(() => saveAppRating(uid, stars, comment));
       setRated(true);
       setDone(true);
-    } catch {
-      toast.error(t("Could not send. Check your internet and try again."));
+    } catch (err) {
+      toast.error(friendlyError(err, t("Could not send. Check your internet and try again.")));
     } finally {
       setSaving(false);
     }

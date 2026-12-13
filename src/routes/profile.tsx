@@ -44,6 +44,7 @@ import { ImageCropperDialog } from "@/components/ImageCropper";
 import { updateProfile } from "firebase/auth";
 import { uploadToCloudinary } from "@/lib/cloudinary";
 import { t, formatDate } from "@/lib/i18n";
+import { friendlyError, netWrite } from "@/lib/net-errors";
 
 export const Route = createFileRoute("/profile")({
   component: ProfileRoute,
@@ -74,7 +75,7 @@ function ProfileRoute() {
       refreshProfile();
     },
     onError: (err: any) => {
-      toast.error(err.message || t("Failed to update name"));
+      toast.error(friendlyError(err, err?.message || t("Failed to update name")));
     },
   });
 
@@ -114,13 +115,13 @@ function ProfileRoute() {
       const { url } = await uploadToCloudinary(file);
 
       await updateProfile(user, { photoURL: url });
-      await updateUserDoc(user.uid, { photoURL: url });
+      await netWrite(() => updateUserDoc(user.uid, { photoURL: url }));
       await refreshProfile();
 
       toast.success(t("Profile picture updated!"));
     } catch (err: any) {
       console.error("Profile picture upload error:", err);
-      toast.error(err?.message || t("Failed to upload picture. Please try again."));
+      toast.error(friendlyError(err, err?.message || t("Failed to upload picture. Please try again.")));
     } finally {
       setIsUploading(false);
     }

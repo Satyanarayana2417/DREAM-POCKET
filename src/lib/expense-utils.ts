@@ -57,8 +57,27 @@ export type Family = {
   photoUrl?: string;
   /** Travel Tracker Mode (optional, off when missing). */
   travel?: import("./travel").TravelSettings;
+  /** Group permissions (src/lib/group-perms.ts); missing keys = defaults. */
+  perms?: Partial<import("./group-perms").GroupPerms>;
+  /** The current join link code (members only). */
+  inviteCode?: string;
   createdAt?: { seconds: number } | null;
   updatedAt?: { seconds: number } | null;
+};
+
+/** System message in a group chat (families/{id}/events, written by api/family-push.ts). */
+export type FamilyEvent = {
+  id: string;
+  type: "added" | "joined" | "history" | "left" | "admin";
+  /** Who did it (added / sent history / approved). */
+  by?: string;
+  /** Who it is about. */
+  user: string;
+  /** joined: "link" | "qr" | "invite". */
+  via?: string;
+  /** history: yyyy-MM-dd the shared history starts on. */
+  from?: string;
+  at?: { seconds: number } | null;
 };
 
 export type FamilyMember = {
@@ -67,8 +86,8 @@ export type FamilyMember = {
   role: "owner" | "member";
   status: "active" | "pending" | "rejected";
   joinedAt?: { seconds: number } | null;
-  /** "all" = the owner shared the expenses from before this member joined. */
-  historyFrom?: string | null;
+  /** "all" = the admin shared everything from before this member joined; a time = from then on. */
+  historyFrom?: string | { seconds: number; nanoseconds?: number } | null;
 };
 
 export type FamilyBudget = {

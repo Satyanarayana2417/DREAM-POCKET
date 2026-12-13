@@ -54,6 +54,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { formatDate, t, tk } from "@/lib/i18n";
+import { friendlyError, netWrite } from "@/lib/net-errors";
 
 export const Route = createFileRoute("/notifications")({
   validateSearch: (search: Record<string, unknown>): { view?: "bin" } =>
@@ -92,6 +93,14 @@ function kindOf(n: AppNotification): Kind {
 }
 
 const isInsight = (k: Kind) => k === "tip" || k === "report" || k === "insight";
+
+/** The page a tap on the row opens directly, or null (detail sheet instead). */
+function openableRoute(n: AppNotification): string | null {
+  const route = typeof n.route === "string" ? n.route : "";
+  if (!route.startsWith("/") || route.startsWith("//") || route === "/" || route.startsWith("/notifications")) return null;
+  if (n.data?.kind === "family-invite") return null;
+  return route;
+}
 
 const KIND_STYLE: Record<Kind, { icon: typeof Bell; tile: string; color: string }> = {
   tip: { icon: Sparkles, tile: "bg-[#f1ebff] dark:bg-[#7c3aed]/20", color: "text-[#7c3aed]" },
@@ -279,8 +288,12 @@ function NotificationsRoute() {
       toggleSelected(n.id);
       return;
     }
-    setOpenId(n.id);
     if (!n.read) void markNotificationAsRead(uid, n.id);
+    // A note about a page opens that page (like tapping the push); invites (Accept / Decline)
+    // and notes without a page open the detail sheet.
+    const route = openableRoute(n);
+    if (route) void navigate({ href: route });
+    else setOpenId(n.id);
   }
 
   function toggleSelected(id: string) {
@@ -465,7 +478,7 @@ function NotificationsRoute() {
                 onClose={() => setOpenId(null)}
                 onOpenRoute={(route) => {
                   setOpenId(null);
-                  navigate({ to: route });
+                  navigate({ href: route });
                 }}
                 onToggleRead={async () => {
                   const n = opened;
@@ -923,16 +936,16 @@ function InviteActions({ uid, data, onJoined }: { uid: string; data: any; onJoin
     setBusy(true);
     try {
       if (accept) {
-        await acceptInvitation(String(data.familyId), uid, String(data.invitationId));
+        await netWrite(() => acceptInvitation(String(data.familyId), uid, String(data.invitationId)));
         toast.success(data.familyName ? t("You joined {family}", { family: String(data.familyName) }) : t("You joined the family"));
         onJoined(String(data.familyId));
       } else {
-        await rejectInvitation(String(data.familyId), uid, String(data.invitationId));
+        await netWrite(() => rejectInvitation(String(data.familyId), uid, String(data.invitationId)));
         setStatus("declined");
         toast(t("Invitation declined"));
       }
-    } catch {
-      toast.error(t("Could not update the invitation. Try again."));
+    } catch (err) {
+      toast.error(friendlyError(err, t("Could not update the invitation. Try again.")));
     } finally {
       setBusy(false);
     }

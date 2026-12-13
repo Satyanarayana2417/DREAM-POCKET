@@ -13,6 +13,7 @@ import { FullPageLoader } from "./Loader";
 import { useAuth, useRequireAuth, isUserEmailVerificationRequired } from "@/lib/auth";
 
 import { setupForegroundMessageListener, refreshPushToken, kickNotificationSlot } from "@/lib/notifications";
+import { reportAppVersion } from "@/lib/appUpdate";
 import { useUnreadCount } from "@/lib/notificationHistory";
 import { draftAge } from "@/lib/formDraft";
 import { toast } from "sonner";
@@ -131,6 +132,7 @@ export function AppShell({
       });
       
       void refreshPushToken(user.uid);
+      void reportAppVersion(user.uid);
       kickNotificationSlot();
 
       // Android may close the app while it sits in Recents and open it again on Home:

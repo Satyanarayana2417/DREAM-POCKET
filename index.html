@@ -57,16 +57,22 @@
         errorDiv.appendChild(h); errorDiv.appendChild(p); errorDiv.appendChild(pre);
         document.body.appendChild(errorDiv);
       }
+      // The red debug box is for development only. In the app, users see friendly messages
+      // instead (toasts from src/main.tsx, the error screen in src/routes/__root.tsx).
+      var SHOW_DEV_ERRORS = '%DEV%' === 'true';
       window.onerror = function(message, source, lineno, colno, error) {
-        displayError(message, (error && error.stack ? error.stack : ''));
+        if (SHOW_DEV_ERRORS) displayError(message, (error && error.stack ? error.stack : ''));
       };
       window.addEventListener('unhandledrejection', function(event) {
+        if (!SHOW_DEV_ERRORS) return;
         displayError('Unhandled Promise Rejection: ' + (event.reason ? event.reason.message || event.reason : 'Unknown'), event.reason && event.reason.stack ? event.reason.stack : '');
       });
 
       // Auto-recover from PWA caching issues (e.g. blank screen after deployment)
       window.addEventListener('error', function(e) {
-        if (e.target && (e.target.tagName === 'SCRIPT' || e.target.tagName === 'LINK')) {
+        // Offline, a missing file is not a stale cache: removing the service worker then would
+        // leave the app unable to open at all, so only do this while online.
+        if (e.target && (e.target.tagName === 'SCRIPT' || e.target.tagName === 'LINK') && navigator.onLine !== false) {
           const isChunkError = sessionStorage.getItem('chunk_error_reloaded');
           if (!isChunkError) {
             sessionStorage.setItem('chunk_error_reloaded', 'true');

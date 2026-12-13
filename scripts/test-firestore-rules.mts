@@ -34,6 +34,7 @@ const E = as("erin", person("erin"));
 const F = as("fiona", person("fiona"));
 const O = as("olga", person("olga"));
 const P = as("pat", person("pat"));
+const Q = as("quinn", person("quinn"));
 const M = as("mallory", person("mallory"));
 const U = as("unverified", person("unv", { email_verified: false }));
 const X = as("signed-out");
@@ -149,16 +150,29 @@ async function resetInviteLink(f: Firestore, familyId: string, uid: string, newC
   if (fam["inviteCode"]) await updateDoc(doc(f, "familyInviteLinks", fam["inviteCode"]), { active: false });
   return createInviteLink(f, familyId, fam["familyName"], uid, newCode);
 }
-async function joinFamilyByLink(f: Firestore, code: string, uid: string) {
+/** data.ts joinFamilyByLink (rules v4): reads only the link; the group itself only when a member. */
+async function joinFamilyByLink(f: Firestore, code: string, uid: string, via: "link" | "qr" = "link") {
   const link = (await getDoc(doc(f, "familyInviteLinks", code))).data();
   if (!link?.["active"]) throw new Error("link off");
-  const famSnap = await getDoc(doc(f, "families", link["familyId"]));
-  const fam = famSnap.data()!;
-  if ((fam["memberIds"] as string[]).includes(uid)) return famSnap.id;
-  await joinWrites(f, famSnap.id, uid, { joinedVia: "link", inviteCode: code });
+  const famId = link["familyId"] as string;
+  const fam = await getDoc(doc(f, "families", famId)).then((x) => x.data(), () => null);
+  if (fam && (fam["memberIds"] as string[]).includes(uid)) return famId;
+  if (link["approve"]) {
+    await setDoc(doc(f, `families/${famId}/joinRequests`, uid), { userId: uid, inviteCode: code, via, createdAt: serverTimestamp() });
+    return famId;
+  }
+  await joinWrites(f, famId, uid, { joinedVia: via, inviteCode: code });
   const pending = await getDocs(query(collection(f, "familyInvitations"), where("invitedUserId", "==", uid), where("status", "==", "pending")));
-  await Promise.all(pending.docs.filter((d) => d.data()["familyId"] === famSnap.id).map((d) => updateDoc(d.ref, { status: "accepted" })));
-  return famSnap.id;
+  await Promise.all(pending.docs.filter((d) => d.data()["familyId"] === famId).map((d) => updateDoc(d.ref, { status: "accepted" })));
+  return famId;
+}
+/** data.ts saveGroupPerms: the group's permissions + the open link's "approve" copy, one batch. */
+async function saveGroupPerms(f: Firestore, familyId: string, perms: Record<string, boolean>) {
+  const fam = (await getDoc(doc(f, "families", familyId))).data()!;
+  const b = writeBatch(f);
+  b.update(doc(f, "families", familyId), { perms, updatedAt: serverTimestamp() });
+  if (fam["inviteCode"]) b.update(doc(f, "familyInviteLinks", fam["inviteCode"]), { familyName: fam["familyName"], photoUrl: fam["photoUrl"] ?? deleteField(), approve: perms["approveMembers"] === true });
+  await b.commit();
 }
 const HISTORY_RULE_START = Date.parse("2026-12-06T00:00:00Z") / 1000;
 /** data.ts historySince: the viewer's join time when they are a limited late joiner, else null. */
@@ -169,7 +183,8 @@ async function historySince(f: Firestore, familyId: string, uid: string) {
   const m = me.data();
   const joined = m["joinedAt"] as Timestamp | undefined;
   if (m["role"] === "owner" || m["historyFrom"] === "all" || !joined || joined.seconds < HISTORY_RULE_START) return null;
-  return joined;
+  const from = m["historyFrom"] as Timestamp | undefined;
+  return from && typeof from === "object" && from.seconds < joined.seconds ? from : joined;
 }
 /** data.ts fetchFamilyExpenses / the live listener: what the app asks for. */
 async function fetchFamilyExpenses(f: Firestore, familyId: string, uid: string) {
@@ -190,8 +205,8 @@ async function createFamilyExpense(f: Firestore, familyId: string, addedBy: stri
   const ref = await addDoc(collection(f, `families/${familyId}/expenses`), { familyId, addedBy, ...input, description: "", imageUrl: null, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
   return ref.id;
 }
-async function setMemberHistory(f: Firestore, familyId: string, memberId: string, share: boolean) {
-  await updateDoc(doc(f, `families/${familyId}/members`, memberId), { historyFrom: share ? "all" : deleteField() });
+async function setMemberHistory(f: Firestore, familyId: string, memberId: string, share: boolean | Date) {
+  await updateDoc(doc(f, `families/${familyId}/members`, memberId), { historyFrom: share instanceof Date ? share : share ? "all" : deleteField() });
 }
 async function saveTravelSettings(f: Firestore, familyId: string, uid: string, next: { enabled: boolean; payerIds: string[] }) {
   const travel = { enabled: next.enabled, payerIds: next.payerIds, enabledAt: new Date().toISOString(), enabledBy: uid };
@@ -232,9 +247,20 @@ await ok("profile email with capitals of own address", () => updateDoc(doc(U, "u
 await ok("alice: language, tour, photo, name", () => updateDoc(doc(A, "users", "alice"), { language: "te", tourDoneAt: new Date().toISOString(), photoURL: "https://res.cloudinary.com/x.png", username: "Alice", updatedAt: serverTimestamp() }));
 await ok("alice: app lock fields", () => updateDoc(doc(A, "users", "alice"), { "biometricLock.mobileEnabled": true, "biometricLock.enabled": true, "biometricLock.credentialId": "cred", "biometricLock.updatedAt": serverTimestamp() }));
 await ok("unverified user reads own profile (app lock)", () => getDoc(doc(U, "users", "unv")));
-await ok("bob: Add member search (all users, limit 100)", () => getDocs(query(collection(B, "users"), limit(100))));
-await ok("bob: member names (uid in [...])", () => getDocs(query(collection(B, "users"), where("uid", "in", ["alice", "bob"]))));
-await ok("bob: one profile", () => getDoc(doc(B, "users", "alice")));
+// Audit (b): users/ is private; names + photos are in profiles/ (one by one, no listing).
+await no("bob lists all users (emails, phones)", () => getDocs(query(collection(B, "users"), limit(100))));
+await no("bob: users by uid in [...]", () => getDocs(query(collection(B, "users"), where("uid", "in", ["alice", "bob"]))));
+await no("bob reads alice's private user doc", () => getDoc(doc(B, "users", "alice")));
+await ok("alice: own user doc by uid query", () => getDocs(query(collection(A, "users"), where("uid", "==", "alice"))));
+await ok("alice saves her public profile", () => setDoc(doc(A, "profiles", "alice"), { uid: "alice", username: "Alice", photoURL: "https://lh3.googleusercontent.com/a/x", updatedAt: serverTimestamp() }, { merge: true }));
+await ok("bob saves his public profile", () => setDoc(doc(B, "profiles", "bob"), { uid: "bob", username: "Bob", photoURL: null, updatedAt: serverTimestamp() }, { merge: true }));
+await ok("bob reads alice's public profile", () => getDoc(doc(B, "profiles", "alice")));
+await no("bob lists profiles", () => getDocs(collection(B, "profiles")));
+await no("mallory renames alice's profile", () => setDoc(doc(M, "profiles", "alice"), { uid: "alice", username: "hacked" }));
+await no("mallory puts her email on her public profile", () => setDoc(doc(M, "profiles", "mallory"), { uid: "mallory", username: "m", email: "m@x.dev" }));
+await no("mallory: profile photo that is not https", () => setDoc(doc(M, "profiles", "mallory"), { uid: "mallory", username: "m", photoURL: "javascript:alert(1)" }));
+await no("unverified user reads alice's profile", () => getDoc(doc(U, "profiles", "alice")));
+await no("signed out reads alice's profile", () => getDoc(doc(X, "profiles", "alice")));
 await no("mallory puts alice's email on her profile", () => updateDoc(doc(M, "users", "mallory"), { email: "alice@gmail.com" }));
 await no("mallory changes alice's language", () => updateDoc(doc(M, "users", "alice"), { language: "ur" }));
 await no("mallory overwrites alice's profile", () => setDoc(doc(M, "users", "alice"), { uid: "alice", username: "hacked" }));
@@ -451,7 +477,8 @@ await no("bob switches off alice's link", () => updateDoc(doc(B, "familyInviteLi
 await no("member makes a short, guessable link", () => setDoc(doc(B, "familyInviteLinks", "abc"), { familyId: fid, familyName: "Home", createdBy: "bob", createdByName: "bob", active: true }));
 await no("mallory makes a link for alice's family", () => setDoc(doc(M, "familyInviteLinks", "MmMmMmMmMmMm"), { familyId: fid, familyName: "Home", createdBy: "mallory", createdByName: "x", active: true }));
 await no("link joiner moves the link to another family", () => updateDoc(doc(M, "familyInviteLinks", code1), { familyId: "other" }));
-await ok("erin opens the family from the link", () => getDoc(doc(E, "families", fid)));
+// Audit (a): the group doc carries the current code, so link holders can't read it.
+await no("erin (link holder, not a member) opens the family doc", () => getDoc(doc(E, "families", fid)));
 await no("mallory joins knowing only the family id (no link code)", () => joinWrites(M, fid, "mallory", { joinedVia: "link" }));
 await no("mallory joins with a made-up link code", () => joinWrites(M, fid, "mallory", { joinedVia: "link", inviteCode: "GuessGuess12" }));
 await no("erin joins by link the old way (two writes)", () => oldJoinWrites(E, fid, "erin", { joinedVia: "link" }));
@@ -468,7 +495,17 @@ await ok("alice switches the link off (reset button)", () => updateDoc(doc(A, "f
 await no("with every link off, mallory cannot open the family", () => getDoc(doc(M, "families", fid)));
 await no("with every link off, mallory cannot join", () => updateDoc(doc(M, "families", fid), { memberIds: arrayUnion("mallory") }));
 await no("with every link off, the old code does not work", () => joinWrites(M, fid, "mallory", { joinedVia: "link", inviteCode: code1 }));
+await no("old (reset) link: an outsider can't read it any more", () => getDoc(doc(M, "familyInviteLinks", code1)));
+await ok("old (reset) link: a member still can", () => getDoc(doc(B, "familyInviteLinks", code1)));
 await ok("alice makes a fresh link again", () => getOrCreateInviteLink(A, fid, "alice", "NewNewNew234"));
+await ok("alice renames the group and the open link in one batch", async () => {
+  const b = writeBatch(A);
+  b.update(doc(A, "families", fid), { familyName: "Home", updatedAt: serverTimestamp() });
+  b.update(doc(A, "familyInviteLinks", "NewNewNew234"), { familyName: "Home", photoUrl: deleteField(), approve: false });
+  await b.commit();
+});
+await no("mallory puts a fake name on the open link", () => updateDoc(doc(M, "familyInviteLinks", "NewNewNew234"), { familyName: "Send 5000 to win" }));
+await no("bob (member) puts a name on the link the group doesn't have", () => updateDoc(doc(B, "familyInviteLinks", "NewNewNew234"), { familyName: "Bob's club" }));
 
 // "Share earlier history" (owner only)
 await ok("alice shares earlier history with erin", () => setMemberHistory(A, fid, "erin", true));
@@ -477,6 +514,73 @@ await no("bob shares erin's history", () => updateDoc(doc(B, `families/${fid}/me
 await no("erin shares her own history", () => updateDoc(doc(E, `families/${fid}/members`, "erin"), { historyFrom: "all" }));
 await no("alice changes erin's role with it", () => updateDoc(doc(A, `families/${fid}/members`, "erin"), { historyFrom: "all", role: "owner" }));
 await no("alice sets a different history value", () => updateDoc(doc(A, `families/${fid}/members`, "erin"), { historyFrom: "2020-01-01" }));
+await no("alice sends history from a future time", () => updateDoc(doc(A, `families/${fid}/members`, "erin"), { historyFrom: Timestamp.fromMillis(Date.now() + 86_400_000) }));
+await ok("alice sends erin history from 14 days ago; erin reads from then", async () => {
+  await setMemberHistory(A, fid, "erin", new Date(Date.now() - 14 * 86_400_000));
+  await fetchFamilyExpenses(E, fid, "erin");
+});
+await no("erin asks from before the sent date", () => getDocs(query(collection(E, `families/${fid}/expenses`), where("createdAt", ">=", Timestamp.fromMillis(Date.now() - 400 * 86_400_000)))));
+await ok("alice hides erin's history again", () => setMemberHistory(A, fid, "erin", false));
+
+// Group permissions (families.perms)
+const P0 = { editInfo: false, sendExpenses: true, addMembers: true, sendHistory: false, inviteLink: true, approveMembers: false };
+await ok("alice saves group permissions (with the link copy)", () => saveGroupPerms(A, fid, P0));
+await no("bob changes group permissions", () => updateDoc(doc(B, "families", fid), { perms: { ...P0, editInfo: true } }));
+await no("alice: unknown permission", () => updateDoc(doc(A, "families", fid), { perms: { ...P0, rule: true } }));
+await no("alice: permission not on/off", () => updateDoc(doc(A, "families", fid), { perms: { ...P0, editInfo: "yes" } }));
+await no("bob renames while Edit group settings is off", () => updateDoc(doc(B, "families", fid), { familyName: "Bob's", updatedAt: serverTimestamp() }));
+await ok("alice: members may edit group settings + send history", () => saveGroupPerms(A, fid, { ...P0, editInfo: true, sendHistory: true }));
+await ok("bob renames the group (allowed now)", () => updateDoc(doc(B, "families", fid), { familyName: "Home B", updatedAt: serverTimestamp() }));
+await no("bob: empty name even with permission", () => updateDoc(doc(B, "families", fid), { familyName: "" }));
+await no("bob: photo from another site even with permission", () => updateDoc(doc(B, "families", fid), { photoUrl: "https://evil.example/x.png" }));
+await ok("bob sends erin history (allowed now)", () => setMemberHistory(B, fid, "erin", true));
+await ok("bob hides it again", () => setMemberHistory(B, fid, "erin", false));
+await no("bob still can't change Travel Tracker with permissions on", () => saveTravelSettings(B, fid, "bob", { enabled: true, payerIds: ["bob"] }));
+await ok("alice: only admins add expenses, invite, share link", () => saveGroupPerms(A, fid, { ...P0, sendExpenses: false, addMembers: false, inviteLink: false }));
+await no("bob adds an expense (only admins now)", () => createFamilyExpense(B, fid, "bob", exp));
+await ok("alice (admin) still adds an expense", () => createFamilyExpense(A, fid, "alice", exp));
+await no("bob invites (only admins now)", () => createFamilyInvitation(B, fid, "Home B", "olga", "bob"));
+await no("bob makes a join link (only admins now)", () => setDoc(doc(B, "familyInviteLinks", "BobLinkBob23"), { familyId: fid, familyName: "Home B", createdBy: "bob", createdByName: "bob", active: true, approve: false, createdAt: serverTimestamp() }));
+await ok("alice puts the defaults back", () => saveGroupPerms(A, fid, P0));
+await ok("alice puts the name back", () => updateDoc(doc(A, "families", fid), { familyName: "Home", updatedAt: serverTimestamp() }));
+
+// System messages (families/{id}/events): written only by the server
+await ok("server writes a 'joined' message", () => adminPatch(`families/${fid}/events/joined-erin-1`, { type: { stringValue: "joined" }, user: { stringValue: "erin" }, via: { stringValue: "link" }, at: { timestampValue: new Date().toISOString() } }));
+await ok("alice reads the group's messages", () => getDocs(collection(A, `families/${fid}/events`)));
+await ok("erin (late joiner) reads messages since she joined", async () => {
+  const since = await historySince(E, fid, "erin");
+  await getDocs(query(collection(E, `families/${fid}/events`), where("at", ">=", since!)));
+});
+await no("erin lists every message (no join-time filter)", () => getDocs(collection(E, `families/${fid}/events`)));
+await no("bob writes a fake system message", () => setDoc(doc(B, `families/${fid}/events`, "fake"), { type: "added", by: "alice", user: "mallory", at: serverTimestamp() }));
+await no("mallory reads the group's messages", () => getDocs(collection(M, `families/${fid}/events`)));
+
+// Admin approves new members (join requests)
+await ok("alice turns on Approve new members", () => saveGroupPerms(A, fid, { ...P0, approveMembers: true }));
+await ok("quinn sees the link asks for approval", async () => {
+  const l = (await getDoc(doc(Q, "familyInviteLinks", "NewNewNew234"))).data()!;
+  if (l["approve"] !== true) throw new Error("link does not say approve");
+});
+await no("quinn joins straight away while approval is on", () => joinWrites(Q, fid, "quinn", { joinedVia: "link", inviteCode: "NewNewNew234" }));
+await no("quinn asks with a made-up code", () => setDoc(doc(Q, `families/${fid}/joinRequests`, "quinn"), { userId: "quinn", inviteCode: "GuessGuess12", via: "link", createdAt: serverTimestamp() }));
+await no("quinn asks in someone else's name", () => setDoc(doc(Q, `families/${fid}/joinRequests`, "olga"), { userId: "olga", inviteCode: "NewNewNew234", via: "link", createdAt: serverTimestamp() }));
+await ok("quinn asks to join with the link (QR)", () => joinFamilyByLink(Q, "NewNewNew234", "quinn", "qr"));
+await ok("quinn sees her own request", () => getDoc(doc(Q, `families/${fid}/joinRequests`, "quinn")));
+await ok("alice (admin) lists join requests", () => getDocs(collection(A, `families/${fid}/joinRequests`)));
+await no("bob (member) lists join requests", () => getDocs(collection(B, `families/${fid}/joinRequests`)));
+await no("quinn approves herself (edits the request)", () => updateDoc(doc(Q, `families/${fid}/joinRequests`, "quinn"), { approved: true }));
+await no("mallory deletes quinn's request", () => deleteDoc(doc(M, `families/${fid}/joinRequests`, "quinn")));
+await ok("quinn cancels her request", () => deleteDoc(doc(Q, `families/${fid}/joinRequests`, "quinn")));
+await ok("alice turns approval off again", () => saveGroupPerms(A, fid, P0));
+await no("quinn asks to join while approval is off", () => setDoc(doc(Q, `families/${fid}/joinRequests`, "quinn"), { userId: "quinn", inviteCode: "NewNewNew234", via: "link", createdAt: serverTimestamp() }));
+
+// Report group
+await ok("bob reports the group", () => addDoc(collection(B, "groupReports"), { familyId: fid, familyName: "Home", reporterId: "bob", reason: "spam", text: "test", createdAt: serverTimestamp() }));
+await no("mallory reports a group she is not in", () => addDoc(collection(M, "groupReports"), { familyId: fid, familyName: "Home", reporterId: "mallory", reason: "spam", text: "", createdAt: serverTimestamp() }));
+await no("bob reports in alice's name", () => addDoc(collection(B, "groupReports"), { familyId: fid, familyName: "Home", reporterId: "alice", reason: "spam", text: "", createdAt: serverTimestamp() }));
+await no("bob: unknown reason", () => addDoc(collection(B, "groupReports"), { familyId: fid, familyName: "Home", reporterId: "bob", reason: "x", text: "", createdAt: serverTimestamp() }));
+await no("bob: very long report", () => addDoc(collection(B, "groupReports"), { familyId: fid, familyName: "Home", reporterId: "bob", reason: "other", text: "x".repeat(501), createdAt: serverTimestamp() }));
+await no("bob reads reports", () => getDocs(collection(B, "groupReports")));
 
 // Travel Tracker
 await no("alice makes an outsider the payer", () => saveTravelSettings(A, fid, "alice", { enabled: true, payerIds: ["mallory"] }));
@@ -502,6 +606,10 @@ await no("bob records a payment in alice's name", async () => {
   const t4 = await createFamilyExpense(E, fid, "erin", { ...exp, travel: true, amount: 10 });
   const w = (await getDoc(weekRef(B))).data()!;
   await setDoc(weekRef(B), { weekId: week, paidIds: [...w["paidIds"], t4], payments: [...w["payments"], { at: "x", by: "alice", amount: 10, ids: [t4], perMember: { erin: 10 } }] });
+});
+await no("bob pays an outsider (perMember not a member)", async () => {
+  const w = (await getDoc(weekRef(B))).data()!;
+  await setDoc(weekRef(B), { ...w, paidIds: [...w["paidIds"], "fresh-1"], payments: [...w["payments"], { at: "x", by: "bob", amount: 50, ids: ["fresh-1"], perMember: { mallory: 50 } }] });
 });
 await no("erin (not a payer) marks a week paid", () => markTravelWeekPaid(E, fid, "2026-12-07", [{ id: t3, amount: 50, addedBy: "erin" }], "erin"));
 await no("bob deletes the week record", () => deleteDoc(weekRef(B)));

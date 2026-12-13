@@ -5,6 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 import tsconfigPaths from "vite-tsconfig-paths";
 import { VitePWA } from "vite-plugin-pwa";
 import { licensesPlugin } from "./scripts/vite-licenses";
+import { APP_VERSION } from "./src/lib/appVersion";
 
 export default defineConfig({
   plugins: [
@@ -13,6 +14,13 @@ export default defineConfig({
     tailwindcss(),
     tsconfigPaths(),
     licensesPlugin(),
+    // /version.json: the newest app version, read by api/cron/notify.ts for the update notices.
+    {
+      name: "dp-version-json",
+      generateBundle() {
+        this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ version: APP_VERSION }) });
+      },
+    },
     VitePWA({
       // 'prompt', not 'autoUpdate': autoUpdate reloads the open page the moment a new version
       // activates (e.g. when the app comes back from Recents after a deploy) and a half-typed

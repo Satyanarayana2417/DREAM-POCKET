@@ -2,7 +2,7 @@
 // Firestore emulators (project demo-dreampocket) with the repo's firestore.rules loaded.
 import { getApps, initializeApp, type FirebaseApp, type FirebaseOptions } from "firebase/app";
 import { connectAuthEmulator, getAuth, type Auth } from "firebase/auth";
-import { connectFirestoreEmulator, getFirestore, type Firestore } from "firebase/firestore";
+import { connectFirestoreEmulator, initializeFirestore, type Firestore } from "firebase/firestore";
 import { getStorage, type FirebaseStorage } from "firebase/storage";
 import type { Messaging } from "firebase/messaging";
 
@@ -16,7 +16,10 @@ export function initFirebase(config: FirebaseOptions) {
     app = getApps().length ? getApps()[0]! : initializeApp({ ...config, projectId: "demo-dreampocket", apiKey: "demo-key" });
     authInstance = getAuth(app);
     connectAuthEmulator(authInstance, "http://127.0.0.1:9099", { disableWarnings: true });
-    dbInstance = getFirestore(app);
+    // Windows WebKit drops the emulator's streaming channel when several pages listen at once
+    // ("rewinding of the data stream failed"); long polling keeps multi-user runs stable there.
+    const webkit = /AppleWebKit/.test(navigator.userAgent) && !/Chrome\//.test(navigator.userAgent);
+    dbInstance = initializeFirestore(app, webkit ? { experimentalForceLongPolling: true } : {});
     connectFirestoreEmulator(dbInstance, "127.0.0.1", 8181);
     storageInstance = getStorage(app);
   }

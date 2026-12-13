@@ -2,15 +2,17 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { GroupAvatar } from "@/components/GroupAvatar";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Check, Download, MoreVertical, PlusSquare, Share, Users } from "lucide-react";
+import { Check, Clock, Download, MoreVertical, PlusSquare, Share, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { useAuth, isUserEmailVerificationRequired } from "@/lib/auth";
-import { fetchInviteLink, fetchFamilyById, joinFamilyByLink } from "@/lib/data";
+import { fetchInviteLink, fetchFamilyIfMember, joinFamilyByLink, fetchMyJoinRequest, cancelJoinRequest } from "@/lib/data";
 import { usePWAInstall } from "@/hooks/usePWAInstall";
 import { t } from "@/lib/i18n";
 
 export const Route = createFileRoute("/join/$code")({
+  // ?via=qr: opened by scanning the group's QR code (the chat says "joined using the QR code").
+  validateSearch: (s: Record<string, unknown>): { via?: "qr" } => (s.via === "qr" ? { via: "qr" } : {}),
   component: JoinRoute,
 });
 
@@ -20,6 +22,7 @@ const SKIP_INSTALL_KEY = "dp-join-skip-install";
 
 function JoinRoute() {
   const { code } = Route.useParams();
+  const { via } = Route.useSearch();
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -53,13 +56,20 @@ function JoinRoute() {
     enabled: !loading,
     retry: 1,
   });
+  // Only members can read the group itself (it carries the link code); the link shows name + photo.
   const { data: family } = useQuery({
-    queryKey: ["family", link?.familyId],
-    queryFn: () => fetchFamilyById(link!.familyId),
+    queryKey: ["joinFamily", link?.familyId, user?.uid],
+    queryFn: () => fetchFamilyIfMember(link!.familyId),
     enabled: !!user && !!link?.active,
+  });
+  const { data: requested = false, refetch: refetchRequest } = useQuery({
+    queryKey: ["joinRequest", link?.familyId, user?.uid],
+    queryFn: () => fetchMyJoinRequest(link!.familyId, user!.uid),
+    enabled: !!user && !!link?.active && !!link?.approve,
   });
   const already = !!user && !!family?.memberIds?.includes(user.uid);
   const groupName = family?.familyName || link?.familyName || "";
+  const groupPhoto = family?.photoUrl || link?.photoUrl;
 
   const signedIn = !!user && !isUserEmailVerificationRequired(user);
   // Android visitors without the app see the install steps first (the installed app opens links).
@@ -72,14 +82,30 @@ function JoinRoute() {
     if (!user) return;
     setJoining(true);
     try {
-      const familyId = await joinFamilyByLink(code, user.uid);
+      const { familyId, requested: asked } = await joinFamilyByLink(code, user.uid, via === "qr" ? "qr" : "link");
       localStorage.removeItem(PENDING_JOIN_KEY);
+      if (asked) {
+        await refetchRequest();
+        toast.success(t("Request sent. The group admin will let you in."));
+        setJoining(false);
+        return;
+      }
       await queryClient.invalidateQueries({ queryKey: ["families", user.uid] });
       toast.success(groupName ? t("You joined {family}", { family: groupName }) : t("You joined the family"));
       navigate({ to: "/family-budget/$familyId", params: { familyId }, replace: true });
     } catch (e: any) {
       toast.error(e?.message || t("Could not join. Try again."));
       setJoining(false);
+    }
+  }
+
+  async function cancelRequest() {
+    if (!user || !link) return;
+    try {
+      await cancelJoinRequest(link.familyId, user.uid);
+      await refetchRequest();
+    } catch {
+      toast.error(t("Could not save. Check your internet and try again."));
     }
   }
 
@@ -111,7 +137,7 @@ function JoinRoute() {
               </span>
               <h1 className="mt-4 text-[21px] font-semibold tracking-tight">{t("This invite link doesn't work")}</h1>
               <p className="mt-1.5 text-[14.5px] leading-relaxed text-muted-foreground">
-                {t("It may have been reset by the family owner. Ask them to send you a new link.")}
+                {t("It may have been reset by the group admin. Ask them to send you a new link.")}
               </p>
               <Link to="/" className="btn-pill btn-primary mt-6 inline-flex h-12 items-center justify-center rounded-full px-6 text-[15px] font-semibold">
                 {t("Open DreamPocket")}
@@ -121,7 +147,7 @@ function JoinRoute() {
             <>
               <GroupAvatar
                 name={groupName}
-                photoUrl={family?.photoUrl}
+                photoUrl={groupPhoto}
                 letters={1}
                 className="mx-auto size-20 bg-[#e3f8f0] text-[32px] font-semibold text-[#059669] ring-4 ring-white dark:bg-[#10b981]/15 dark:text-[#34d399] dark:ring-card"
               />
@@ -166,6 +192,16 @@ function JoinRoute() {
                 <button type="button" onClick={openGroup} className="btn-pill btn-primary mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-full text-[15.5px] font-semibold">
                   <Check className="size-5" /> {t("You're a member · Open family")}
                 </button>
+              ) : requested ? (
+                <div className="mt-6 flex flex-col items-center gap-2.5">
+                  <span className="inline-flex items-center gap-2 rounded-full bg-amber-500/12 px-4 py-2 text-[14.5px] font-medium text-amber-700 dark:text-amber-300">
+                    <Clock className="size-4" /> {t("Waiting for the admin to approve")}
+                  </span>
+                  <p className="text-[13.5px] leading-relaxed text-muted-foreground">{t("You'll get a notification when the admin lets you in.")}</p>
+                  <button type="button" onClick={cancelRequest} className="flex h-11 items-center justify-center rounded-full px-5 text-[14.5px] font-medium text-muted-foreground hover:text-foreground">
+                    {t("Cancel request")}
+                  </button>
+                </div>
               ) : (
                 <button
                   type="button"
@@ -173,7 +209,7 @@ function JoinRoute() {
                   disabled={joining}
                   className="btn-pill btn-primary mt-6 flex h-12 w-full items-center justify-center rounded-full text-[15.5px] font-semibold disabled:opacity-70"
                 >
-                  {joining ? t("Joining…") : t("Join {family}", { family: groupName })}
+                  {joining ? t("Joining…") : link?.approve ? t("Ask to join {family}", { family: groupName }) : t("Join {family}", { family: groupName })}
                 </button>
               )}
             </>

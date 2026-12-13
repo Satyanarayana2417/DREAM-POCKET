@@ -20,7 +20,9 @@ let appCheckPromise: Promise<AppCheck | null> | null = null;
  * until billing is on, because the free reCAPTCHA tier stops at 10,000 checks a month.
  * Off in the Capacitor shells (reCAPTCHA can't run on capacitor://localhost) and when no key is set.
  */
-const APP_CHECK_SITE_KEY: string = import.meta.env.VITE_APPCHECK_SITE_KEY ?? "";
+// reCAPTCHA Enterprise site key (public; made 2026-12-13 in Google Cloud > Fraud Defense for
+// dream-pocket.vercel.app + localhost). App Check runs in monitor mode (nothing enforced).
+const APP_CHECK_SITE_KEY: string = import.meta.env.VITE_APPCHECK_SITE_KEY || "6LdLY0YuAAAAANKEXEzmGaxBPfF-sx4yy8R2C_Cr";
 
 function startAppCheck(firebaseApp: FirebaseApp) {
   if (appCheckPromise || !APP_CHECK_SITE_KEY || typeof window === "undefined" || Capacitor.isNativePlatform()) return;

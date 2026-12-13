@@ -92,6 +92,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { dateLocale, formatDate, t, tCategory, tRich, tk } from "@/lib/i18n";
+import { friendlyError } from "@/lib/net-errors";
 
 export const Route = createFileRoute("/")({
   component: Index,
@@ -251,8 +252,8 @@ function Index() {
       toast.success(t("Income updated successfully"));
       playMoneyAnimation({ type: "income", amount });
     },
-    onError: () => {
-      toast.error(t("Failed to update income"));
+    onError: (error) => {
+      toast.error(friendlyError(error, t("Failed to update income")));
     },
   });
 
@@ -267,8 +268,8 @@ function Index() {
       setIncomeInput("");
       toast.success(t("Income deleted"));
     },
-    onError: () => {
-      toast.error(t("Failed to delete income"));
+    onError: (error) => {
+      toast.error(friendlyError(error, t("Failed to delete income")));
     },
   });
 

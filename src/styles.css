@@ -1104,6 +1104,23 @@ select:focus-visible {
 }
 .dp-intro.is-leaving { opacity: 0; pointer-events: none; }
 .dark .dp-intro { background: #000000; }
+/* Dark mode: the logo's navy "d" disappears on black, so it sits on a white app-icon tile */
+.dark .dp-intro .dp-dotring-pulse img {
+  width: 76px !important;
+  height: 76px !important;
+  padding: 9px;
+  border-radius: 20px;
+  background: #ffffff;
+}
+/* Reduced motion: a calm version of the intro, the rings appear one after another (no movement) */
+@keyframes dp-intro-calm { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .dp-intro .dp-ring-wave { animation: dp-intro-calm 0.7s ease-out both !important; }
+  .dp-intro .dp-ring-wave:nth-child(4) { animation-delay: 0s !important; }
+  .dp-intro .dp-ring-wave:nth-child(3) { animation-delay: 0.18s !important; }
+  .dp-intro .dp-ring-wave:nth-child(2) { animation-delay: 0.36s !important; }
+  .dp-intro .dp-ring-wave:nth-child(1) { animation-delay: 0.54s !important; }
+}
 .dp-intro-center { display: flex; flex-direction: column; align-items: center; margin-top: -6vh; }
 .dp-intro-mark { position: relative; width: 112px; height: 112px; display: grid; place-items: center; }
 .dp-intro-ring { position: absolute; inset: 0; transform: rotate(-90deg); }
@@ -1827,3 +1844,12 @@ body { letter-spacing: -0.011em; }
   .dp-hero-plink, .dp-hero-catch, .dp-hero-jarglow, .dp-hero-glint-once { display: none; }
   .dp-hero-coin { animation: none; }
 }
+
+/* Invite QR scanner: the green line sweeping the viewfinder (InviteScanner.tsx). */
+@keyframes qr-scan-sweep {
+  0% { transform: translateY(0); opacity: 0.4; }
+  50% { opacity: 1; }
+  100% { transform: translateY(calc(min(68vw, 280px) - 2.2rem)); opacity: 0.4; }
+}
+.qr-scan-line { animation: qr-scan-sweep 1.8s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) { .qr-scan-line { animation: none; } }

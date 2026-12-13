@@ -3,7 +3,7 @@ import { GroupAvatar } from "@/components/GroupAvatar";
 import { EditGroupDialog } from "@/components/EditGroupDialog";
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Luggage, ArrowLeft, Target, Calendar, Search, Filter, Users, Home, Sprout, Wallet, TrendingUp, PieChart as PieChartIcon, Heart, Leaf, AlertCircle, ChevronRight, Plus, CalendarDays, MoreVertical, X, Pin, Lock, BadgeCheck, Paperclip, ShieldCheck, UserPlus, Camera, Pencil } from "lucide-react";
+import { Luggage, ArrowLeft, Target, Calendar, Search, Filter, Users, Home, Sprout, Wallet, TrendingUp, PieChart as PieChartIcon, Heart, Leaf, AlertCircle, ChevronRight, Plus, CalendarDays, MoreVertical, X, Pin, Lock, BadgeCheck, Paperclip, ShieldCheck, UserPlus, Camera, Pencil, Share2, LogOut, Flag, SlidersHorizontal, Link2, Palette } from "lucide-react";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import {
   DropdownMenu,
@@ -23,6 +23,9 @@ import { fetchFamilyById, fetchFamilyMembers, fetchFamilyBudgets, fetchFamilyExp
 import { currentMonthKey, categoryMeta, formatDisplayDate, formatINR, budgetStatus, type FamilyMember } from "@/lib/expense-utils";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { errorKind, friendlyError } from "@/lib/net-errors";
+import { chatThemeVars, useChatTheme } from "@/lib/chat-themes";
+import { ChatThemeSheet } from "@/components/ChatThemeSheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
@@ -33,22 +36,40 @@ import { toast } from "sonner";
 import { AddFamilyExpenseDialog } from "@/components/AddFamilyExpenseDialog";
 import { FamilyExpenseDetailsDialog } from "@/components/FamilyExpenseDetailsDialog";
 import { BackButton } from "@/components/BackButton";
-import { historyCutoff, visibleExpenses } from "@/lib/family-history";
-import { chatOrder, runningTotals, dayTotals, shortDate } from "@/lib/family-chat";
+import { historyCutoff, historyLimited, visibleExpenses } from "@/lib/family-history";
+import { canDo } from "@/lib/group-perms";
+import type { FamilyEvent } from "@/lib/expense-utils";
+import {
+  AdminBadge,
+  ExitGroupDialog,
+  GroupEventBubble,
+  GroupPermissionsSheet,
+  InviteLinkSheet,
+  JoinRequestsBanner,
+  JoinRequestsList,
+  OnlyAdminsNote,
+  ReportGroupDialog,
+  SendHistorySheet,
+  useJoinRequests,
+} from "@/components/GroupChatExtras";
+import { chatOrder, runningTotals, dayTotals, shortDate, localISO } from "@/lib/family-chat";
 import { todayISO } from "@/lib/expense-utils";
 import { buildWeeks, dateGuard, isPayer, isTravelOn, travelFromWeek, weekLabel, weekStart, type TravelWeekDoc } from "@/lib/travel";
 import { PaymentProofSheet, TravelSettingsSection, TravelWeeksSheet, WeekActivity, WeekSummaryCard } from "@/components/TravelTracker";
 
 export const Route = createFileRoute("/family-budget/$familyId")({
   // ?week=<monday> (from a travel notification) opens that week's summary
-  validateSearch: (s: Record<string, unknown>): { week?: string } =>
-    typeof s.week === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.week) ? { week: s.week } : {},
+  // ?requests=1 (admin's "wants to join" notification) opens Group info at the join requests
+  validateSearch: (s: Record<string, unknown>): { week?: string; requests?: 1 } => ({
+    ...(typeof s.week === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.week) ? { week: s.week } : {}),
+    ...(s.requests === 1 || s.requests === "1" ? { requests: 1 as const } : {}),
+  }),
   component: FamilyDetailsRoute,
 });
 
 function FamilyDetailsRoute() {
   const { familyId } = Route.useParams();
-  const { week: weekParam } = Route.useSearch();
+  const { week: weekParam, requests: requestsParam } = Route.useSearch();
   const { user } = useAuth();
   const navigate = useNavigate();
 
@@ -58,6 +79,15 @@ function FamilyDetailsRoute() {
   const [infoOpen, setInfoOpen] = useState(false);
   const [editGroup, setEditGroup] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  // WhatsApp-style group extras (src/components/GroupChatExtras.tsx)
+  const [events, setEvents] = useState<FamilyEvent[]>([]);
+  const [historyFor, setHistoryFor] = useState<string | null>(null);
+  const [permsOpen, setPermsOpen] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [exitOpen, setExitOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
+  const [chatTheme] = useChatTheme();
   const scrollRef = useRef<HTMLDivElement>(null);
   /** The expense just added: the chat scrolls to it and flashes it once. */
   const [justAdded, setJustAdded] = useState<string | null>(null);
@@ -86,7 +116,7 @@ function FamilyDetailsRoute() {
   const [focusWeek, setFocusWeek] = useState<string | null>(null);
 
   // Queries
-  const { data: family, isLoading: familyLoading } = useQuery({
+  const { data: family, isLoading: familyLoading, error: familyError, refetch: refetchFamily, isFetching: familyFetching } = useQuery({
     queryKey: ["family", familyId],
     queryFn: () => fetchFamilyById(familyId),
     enabled: !!familyId && !!user,
@@ -110,6 +140,7 @@ function FamilyDetailsRoute() {
       members: (m) => queryClient.setQueryData(["familyMembers", familyId], m),
       expenses: (e) => queryClient.setQueryData(["familyExpenses", familyId], e),
       travelWeeks: setWeekDocs,
+      events: setEvents,
       gone: () => {
         toast(t("This group was deleted."));
         void queryClient.invalidateQueries({ queryKey: ["families"] });
@@ -121,13 +152,29 @@ function FamilyDetailsRoute() {
   const activeMembers = members.filter(m => m.status === "active");
   const activeMemberIds = activeMembers.map(m => m.userId);
   const pendingIds = (family?.pendingMemberIds as string[]) || [];
-  const allUserIds = [...new Set([...activeMemberIds, ...pendingIds])];
+  const isAdmin = !!user && family?.ownerId === user.uid;
+  const joinRequests = useJoinRequests(familyId, isAdmin);
+  // Names for members, invited people, people waiting for approval and people named in the chat's
+  // system messages (also those who left).
+  const allUserIds = [
+    ...new Set([
+      ...activeMemberIds,
+      ...pendingIds,
+      ...joinRequests.map((r) => r.userId),
+      ...events.flatMap((e) => [e.user, e.by ?? ""]).filter(Boolean),
+    ]),
+  ].sort();
 
   const { data: usersInfo = [] } = useQuery({
     queryKey: ["usersInfo", allUserIds],
-    queryFn: () => fetchUsersByIds(allUserIds),
+    queryFn: () => fetchUsersByIds(allUserIds, familyId),
     enabled: allUserIds.length > 0,
   });
+
+  // From the admin's "wants to join" notification: open Group info at the requests.
+  useEffect(() => {
+    if (requestsParam && isAdmin) setInfoOpen(true);
+  }, [requestsParam, isAdmin]);
 
   const { data: budgets = [] } = useQuery({
     queryKey: ["familyBudgets", familyId],
@@ -159,6 +206,11 @@ function FamilyDetailsRoute() {
 
   const status = budgetStatus(totalFamilySpent, totalFamilyBudget);
   const isOwner = family?.ownerId === user?.uid;
+  const mayEditInfo = canDo(family, user?.uid, "editInfo");
+  const mayAddMembers = canDo(family, user?.uid, "addMembers");
+  const mayLink = canDo(family, user?.uid, "inviteLink");
+  const maySendHistory = canDo(family, user?.uid, "sendHistory");
+  const mayAddExpenses = !family || canDo(family, user?.uid, "sendExpenses");
 
   // Travel Tracker Mode (optional; nothing below changes when it is off)
   const travel = family?.travel;
@@ -279,6 +331,21 @@ function FamilyDetailsRoute() {
     );
   }
 
+  // A network failure is not "not found": say what happened and offer a retry.
+  const familyNetDown = !family && !!familyError && ["offline", "network"].includes(errorKind(familyError));
+  if (!family && familyNetDown) {
+    return (
+      <AppShell>
+        <div className="fade-in flex flex-col items-center gap-4 py-12 text-center">
+          <p className="max-w-[320px] text-muted-foreground">{friendlyError(familyError)}</p>
+          <Button variant="outline" disabled={familyFetching} onClick={() => void refetchFamily()}>
+            {t("Try again")}
+          </Button>
+        </div>
+      </AppShell>
+    );
+  }
+
   if (!family) {
     return (
       <AppShell>
@@ -296,6 +363,29 @@ function FamilyDetailsRoute() {
     return NAME_COLORS[(i < 0 ? 0 : i) % NAME_COLORS.length];
   };
   const chatMessages = chatOrder(filteredExpenses);
+  // System messages of this month, between the expenses by time (hidden while searching/filtering).
+  type ChatItem =
+    | { kind: "exp"; id: string; date: string; amount: number; createdAt?: { seconds: number } | null; exp: (typeof chatMessages)[number] }
+    | { kind: "ev"; id: string; date: string; amount: number; createdAt?: { seconds: number } | null; ev: FamilyEvent };
+  const monthEvents = (!!searchQuery.trim() || memberFilter !== "all")
+    ? []
+    : events.filter((ev) => ev.at?.seconds && localISO(new Date(ev.at.seconds * 1000)).startsWith(selectedMonth));
+  const chatItems: ChatItem[] = chatOrder<ChatItem>([
+    ...chatMessages.map((e) => ({ kind: "exp" as const, id: e.id, date: e.date, amount: 0, createdAt: e.createdAt, exp: e })),
+    ...monthEvents.map((ev) => ({ kind: "ev" as const, id: `ev-${ev.id}`, date: localISO(new Date(ev.at!.seconds * 1000)), amount: 0, createdAt: ev.at, ev })),
+  ]);
+  const lastExpOfDay = new Map<string, string>();
+  for (const e of chatMessages) lastExpOfDay.set(e.date, e.id);
+  /** Send history is offered on an added/joined message while that member still can't see it. */
+  const historyTarget = (ev: FamilyEvent) => {
+    if (!maySendHistory || (ev.type !== "added" && ev.type !== "joined") || ev.user === user?.uid) return false;
+    const row = members.find((m) => m.userId === ev.user);
+    return !!row && !row.historyFrom && historyLimited(row, family?.ownerId);
+  };
+  // The admin leaving hands the group to the member who joined first.
+  const nextAdmin = activeMembers
+    .filter((m) => m.userId !== family?.ownerId)
+    .sort((a, b) => (a.joinedAt?.seconds ?? 0) - (b.joinedAt?.seconds ?? 0))[0];
   const runningTotal = runningTotals(chatMessages);
   const dayTotal = dayTotals(chatMessages);
   const shownTotal = chatMessages.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
@@ -333,7 +423,10 @@ function FamilyDetailsRoute() {
 
   return (
     <AppShell>
-      <div className="fixed inset-0 z-40 flex flex-col bg-[#eef0f4] dark:bg-[#0b0b0d] md:left-[248px] [font-family:Inter,ui-sans-serif,system-ui,sans-serif]">
+      <div
+        className="fixed inset-0 z-40 flex flex-col bg-[var(--chat-bg-l)] transition-colors duration-300 dark:bg-[var(--chat-bg-d)] md:left-[248px] [font-family:Inter,ui-sans-serif,system-ui,sans-serif]"
+        style={chatThemeVars(chatTheme) as React.CSSProperties}
+      >
         {/* ===== Chat header (Paytm / WhatsApp style) ===== */}
         <header className="relative z-20 flex h-[64px] shrink-0 items-center gap-1 border-b border-black/[0.06] bg-white px-1.5 pt-[env(safe-area-inset-top)] dark:border-white/[0.08] dark:bg-[#1c1c1e] md:h-[72px] md:px-4">
           <BackButton fallback="/family-budget" className="size-10 shrink-0 bg-transparent shadow-none hover:bg-black/[0.05] dark:hover:bg-white/10" />
@@ -359,7 +452,7 @@ function FamilyDetailsRoute() {
                 <SheetTitle className="flex h-[60px] items-center text-[18px] font-semibold">{t("Group info")}</SheetTitle>
               </SheetHeader>
               <div className="flex flex-col items-center bg-white px-6 pb-6 pt-8 text-center dark:bg-[#1c1c1e]">
-                {isOwner ? (
+                {mayEditInfo ? (
                   <button
                     type="button"
                     onClick={() => setEditGroup(true)}
@@ -376,7 +469,7 @@ function FamilyDetailsRoute() {
                 )}
                 <h2 className="mt-4 flex max-w-full items-center gap-1.5 text-[22px] font-semibold tracking-tight">
                   <span className="min-w-0 break-words">{family.familyName}</span>
-                  {isOwner && (
+                  {mayEditInfo && (
                     <button
                       type="button"
                       onClick={() => setEditGroup(true)}
@@ -390,9 +483,27 @@ function FamilyDetailsRoute() {
                 <p className="mt-1 text-[14px] text-muted-foreground">{t(activeMembers.length === 1 ? "Family · {n} member" : "Family · {n} members", { n: activeMembers.length })}</p>
               </div>
 
+              {isOwner && (
+                <JoinRequestsList familyId={familyId} requests={joinRequests} nameOf={memberName} photoOf={memberPhoto} />
+              )}
+              {isOwner && (
+                <button
+                  type="button"
+                  onClick={() => setPermsOpen(true)}
+                  className="mt-2 flex w-full items-center gap-4 bg-white px-5 py-4 text-left transition-colors hover:bg-black/[0.03] dark:bg-[#1c1c1e] dark:hover:bg-white/5"
+                >
+                  <SlidersHorizontal className="size-5 text-muted-foreground" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15.5px] font-medium">{t("Group permissions")}</span>
+                    <span className="block text-[13px] text-muted-foreground">{t("Choose what members can do in this group")}</span>
+                  </span>
+                  <ChevronRight className="size-4 text-muted-foreground" />
+                </button>
+              )}
+
               <div className="mt-2 bg-white pb-2 dark:bg-[#1c1c1e]">
                 <p className="px-5 pb-1 pt-4 text-[13px] font-medium text-muted-foreground">{memberCount(activeMembers.length)}</p>
-                {isOwner && (
+                {mayAddMembers && (
                   <AddFamilyMemberDialog familyId={familyId} customTrigger={
                     <button type="button" className="flex w-full items-center gap-4 px-5 py-3 text-left transition-colors hover:bg-black/[0.03] dark:hover:bg-white/5">
                       <span className="grid size-11 place-items-center rounded-full bg-[#0a8a5f] text-white">
@@ -417,8 +528,8 @@ function FamilyDetailsRoute() {
                       </span>
                       <span className="block truncate text-[13px] text-muted-foreground">{t("Tap to view profile & expenses")}</span>
                     </span>
-                    {member.role === "owner" ? (
-                      <span className="rounded-md bg-[#0a8a5f]/10 px-2 py-0.5 text-[11.5px] font-medium text-[#0a8a5f]">{t("Owner")}</span>
+                    {member.userId === family.ownerId ? (
+                      <AdminBadge />
                     ) : (
                       <ChevronRight className="size-4 text-muted-foreground" />
                     )}
@@ -531,13 +642,42 @@ function FamilyDetailsRoute() {
                 </ul>
               </div>
 
+              {/* WhatsApp: Exit group / Report group for everyone (no "Clear group") */}
+              <div className="mt-2 bg-white dark:bg-[#1c1c1e]">
+                <button
+                  type="button"
+                  onClick={() => setExitOpen(true)}
+                  className="flex w-full items-center gap-4 px-5 py-4 text-left text-[15.5px] font-medium text-destructive transition-colors hover:bg-destructive/5"
+                >
+                  <LogOut className="size-5" /> {t("Exit group")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReportOpen(true)}
+                  className="flex w-full items-center gap-4 px-5 py-4 text-left text-[15.5px] font-medium text-destructive transition-colors hover:bg-destructive/5"
+                >
+                  <Flag className="size-5" /> {t("Report group")}
+                </button>
+              </div>
               {isOwner && <DeleteFamilyButton familyId={familyId} familyName={family.familyName} />}
-              {isOwner && (
+              {mayEditInfo && (
                 <EditGroupDialog familyId={familyId} familyName={family.familyName} photoUrl={family.photoUrl} open={editGroup} onOpenChange={setEditGroup} />
               )}
               <div className="h-[max(env(safe-area-inset-bottom),16px)]" />
             </SheetContent>
           </Sheet>
+
+          {/* Invite link / QR (WhatsApp: share icon) */}
+          {mayLink && (
+            <button
+              type="button"
+              onClick={() => setLinkOpen(true)}
+              aria-label={t("Invite via link or QR code")}
+              className="grid size-10 shrink-0 place-items-center rounded-full text-[#1d1d1f] transition-colors hover:bg-black/[0.05] dark:text-white dark:hover:bg-white/10"
+            >
+              <Share2 className="size-[20px]" />
+            </button>
+          )}
 
           {/* Month */}
           <DropdownMenu>
@@ -567,8 +707,21 @@ function FamilyDetailsRoute() {
               <DropdownMenuItem onClick={() => setInfoOpen(true)}>
                 <Users className="size-4" /> {t("Group info")}
               </DropdownMenuItem>
+              {mayLink && (
+                <DropdownMenuItem onClick={() => setLinkOpen(true)}>
+                  <Link2 className="size-4" /> {t("Invite via link or QR code")}
+                </DropdownMenuItem>
+              )}
+              {isOwner && (
+                <DropdownMenuItem onClick={() => setPermsOpen(true)}>
+                  <SlidersHorizontal className="size-4" /> {t("Group permissions")}
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onClick={() => setSearchOpen(true)}>
                 <Search className="size-4" /> {t("Search")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setThemeOpen(true)}>
+                <Palette className="size-4" /> {t("Chat theme")}
               </DropdownMenuItem>
               {travelOn && (
                 <DropdownMenuItem onClick={() => { setFocusWeek(null); setWeeksOpen(true); }}>
@@ -585,6 +738,13 @@ function FamilyDetailsRoute() {
                   </DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => setExitOpen(true)} className="text-destructive focus:text-destructive">
+                <LogOut className="size-4" /> {t("Exit group")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setReportOpen(true)} className="text-destructive focus:text-destructive">
+                <Flag className="size-4" /> {t("Report group")}
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </header>
@@ -653,7 +813,7 @@ function FamilyDetailsRoute() {
           {/* faint doodle wallpaper */}
           <div
             aria-hidden
-            className="pointer-events-none fixed inset-0 opacity-[0.05] dark:opacity-[0.07] md:left-[248px]"
+            className="pointer-events-none fixed inset-0 opacity-[var(--chat-dots-l)] dark:opacity-[var(--chat-dots-d)] md:left-[248px]"
             style={{
               backgroundImage:
                 "radial-gradient(circle at 20px 20px, currentColor 1.4px, transparent 1.6px), radial-gradient(circle at 60px 50px, currentColor 1px, transparent 1.2px)",
@@ -666,11 +826,12 @@ function FamilyDetailsRoute() {
                 <span className="max-w-[340px] rounded-lg bg-[#fff6d6] px-3 py-1.5 text-center text-[12px] leading-snug text-[#6b5a1e] shadow-[0_1px_1px_rgb(0_0_0/0.06)] dark:bg-[#3a3320] dark:text-[#f1e3b0]">
                   <Lock className="mb-0.5 mr-1 inline size-3" />
                   {hiddenHistory > 0
-                    ? t("You joined on {date}. Expenses from before that are not shown. The group owner can share earlier history with you.", { date: formatDate(historyFrom * 1000, { day: "2-digit", month: "short", year: "numeric" }) })
-                    : t("You joined on {date}. Only expenses added after that are shown. The group owner can share earlier history with you.", { date: formatDate(historyFrom * 1000, { day: "2-digit", month: "short", year: "numeric" }) })}
+                    ? t("You joined on {date}. Expenses from before that are not shown. The group admin can send you earlier history.", { date: formatDate(historyFrom * 1000, { day: "2-digit", month: "short", year: "numeric" }) })
+                    : t("You joined on {date}. Only expenses added after that are shown. The group admin can send you earlier history.", { date: formatDate(historyFrom * 1000, { day: "2-digit", month: "short", year: "numeric" }) })}
                 </span>
               </div>
             )}
+            {isOwner && <JoinRequestsBanner count={joinRequests.length} onOpen={() => setInfoOpen(true)} />}
             {(searchQuery.trim() || memberFilter !== "all") && (
               <div className="mb-3 flex justify-center">
                 <span className="rounded-lg bg-[#fff6d6] px-3 py-1 text-center text-[12px] text-[#6b5a1e] shadow-[0_1px_1px_rgb(0_0_0/0.06)] dark:bg-[#3a3320] dark:text-[#f1e3b0]">
@@ -681,7 +842,9 @@ function FamilyDetailsRoute() {
 
             {expensesLoading ? (
               <div className="py-10 text-center text-[13px] text-muted-foreground">{t("Loading expenses…")}</div>
-            ) : chatMessages.length === 0 ? (
+            ) : (
+              <>
+              {chatMessages.length === 0 && (
               <div className="flex justify-center py-8">
                 <div className="max-w-[300px] rounded-xl bg-[#fff6d6] px-4 py-3 text-center text-[12.5px] leading-snug text-[#6b5a1e] shadow-[0_1px_1px_rgb(0_0_0/0.06)] dark:bg-[#3a3320] dark:text-[#f1e3b0]">
                   <Lock className="mb-1 inline size-3.5" /> {travelOn
@@ -689,11 +852,29 @@ function FamilyDetailsRoute() {
                     : t("No expenses found for {month}. Tap “Add Family Expense” to share the first one with your family.", { month: selectedMonthLabel })}
                 </div>
               </div>
-            ) : (
-              chatMessages.map((exp, idx) => {
-                const prev = chatMessages[idx - 1];
-                const next = chatMessages[idx + 1];
-                const showDay = !prev || prev.date !== exp.date;
+              )}
+              {chatItems.map((item, idx) => {
+                const prevItem = chatItems[idx - 1];
+                const nextItem = chatItems[idx + 1];
+                const showDay = !prevItem || prevItem.date !== item.date;
+                if (item.kind === "ev") {
+                  const ev = item.ev;
+                  return (
+                    <div key={item.id}>
+                      {showDay && (
+                        <div className="sticky top-2 z-10 my-3 flex justify-center">
+                          <span className="rounded-lg bg-[#e1e4ea] px-3 py-1 text-[12px] font-medium text-[#54585f] shadow-[0_1px_1px_rgb(0_0_0/0.05)] dark:bg-[#2c2c2e] dark:text-[#c7c7cc]">
+                            {dayLabel(item.date)}
+                          </span>
+                        </div>
+                      )}
+                      <GroupEventBubble ev={ev} me={user?.uid} nameOf={memberName} onSendHistory={historyTarget(ev) ? () => setHistoryFor(ev.user) : undefined} />
+                    </div>
+                  );
+                }
+                const exp = item.exp;
+                const prev = prevItem?.kind === "exp" && prevItem.date === exp.date ? prevItem.exp : undefined;
+                const next = nextItem?.kind === "exp" && nextItem.date === exp.date ? nextItem.exp : undefined;
                 const mine = exp.addedBy === user?.uid;
                 const firstOfRun = showDay || prev?.addedBy !== exp.addedBy;
                 const lastOfRun = !next || next.addedBy !== exp.addedBy || next.date !== exp.date;
@@ -788,7 +969,7 @@ function FamilyDetailsRoute() {
                     </div>
                     {/* Day close (passbook style): the day's total and the month so far, between the
                         bubbles instead of on them. */}
-                    {(!next || next.date !== exp.date) && (
+                    {lastExpOfDay.get(exp.date) === exp.id && (
                       <div className="mx-auto mt-3 flex max-w-[420px] items-center gap-2.5 px-6 text-[11.5px] text-muted-foreground">
                         <span aria-hidden className="h-px flex-1 border-t border-dashed border-black/[0.12] dark:border-white/15" />
                         <span className="num shrink-0">
@@ -817,7 +998,8 @@ function FamilyDetailsRoute() {
                     )}
                   </div>
                 );
-              })
+              })}
+              </>
             )}
           </div>
         </div>
@@ -837,6 +1019,9 @@ function FamilyDetailsRoute() {
               </button>
             )}
             <div className="min-w-0 flex-1">
+            {!mayAddExpenses ? (
+              <OnlyAdminsNote />
+            ) : (
             <AddFamilyExpenseDialog
               familyId={familyId}
               travel={travelOn ? { guard: travelGuard } : undefined}
@@ -856,6 +1041,7 @@ function FamilyDetailsRoute() {
                 </button>
               }
             />
+            )}
             </div>
           </div>
         </div>
@@ -887,6 +1073,28 @@ function FamilyDetailsRoute() {
           meUid={user.uid}
           weekId={proofWeek}
         />
+      )}
+      {user && (
+        <>
+          <SendHistorySheet
+            open={!!historyFor}
+            onOpenChange={(o) => !o && setHistoryFor(null)}
+            familyId={familyId}
+            memberId={historyFor}
+            memberName={historyFor ? memberName(historyFor) : ""}
+          />
+          {isOwner && <GroupPermissionsSheet open={permsOpen} onOpenChange={setPermsOpen} family={family} />}
+          {mayLink && <InviteLinkSheet open={linkOpen} onOpenChange={setLinkOpen} family={family} uid={user.uid} />}
+          <ExitGroupDialog
+            open={exitOpen}
+            onOpenChange={setExitOpen}
+            family={family}
+            uid={user.uid}
+            nextAdminName={nextAdmin ? memberName(nextAdmin.userId) : null}
+          />
+          <ChatThemeSheet open={themeOpen} onOpenChange={setThemeOpen} />
+          <ReportGroupDialog open={reportOpen} onOpenChange={setReportOpen} family={family} onExit={() => setExitOpen(true)} />
+        </>
       )}
     </AppShell>
   );

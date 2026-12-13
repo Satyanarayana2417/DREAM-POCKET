@@ -16,9 +16,15 @@ export type HistoryMember = {
   userId: string;
   role?: string;
   joinedAt?: { seconds: number } | null;
-  /** "all" = the owner shared the history from before they joined. */
-  historyFrom?: string | null;
+  /** "all" = the admin shared all earlier history; a time = history sent from that moment on. */
+  historyFrom?: string | { seconds: number } | null;
 };
+
+/** The time the shared history starts at (seconds), when it was sent from a date. */
+export function historyFromSeconds(m: HistoryMember | undefined): number | null {
+  const h = m?.historyFrom;
+  return h && typeof h === "object" && typeof h.seconds === "number" ? h.seconds : null;
+}
 
 /** Seconds: expenses added before this are hidden from the viewer. null = sees everything. */
 export function historyCutoff(
@@ -32,7 +38,8 @@ export function historyCutoff(
   if (!me || me.role === "owner" || me.historyFrom === "all") return null;
   const joined = me.joinedAt?.seconds;
   if (!joined || joined < HISTORY_RULE_START) return null;
-  return joined;
+  const from = historyFromSeconds(me);
+  return from !== null && from < joined ? from : joined;
 }
 
 /** True when this member's earlier history is limited (and so the owner can share it). */

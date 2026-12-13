@@ -30,6 +30,7 @@ await resetEmulators();
 const me = await person("Ivy");
 const mate = await person("Jai");
 const month = today().slice(0, 7);
+const QA_PHOTO = "https://res.cloudinary.com/dnpc9cgta/image/upload/v1/qa/logo.png";
 const browser = await pw[engine].launch(engine === "chromium" ? { channel: "chrome", headless: true } : { headless: true });
 const errors: string[] = [];
 async function open(who: { email: string; password: string }, width = 390, dark = false) {
@@ -50,10 +51,12 @@ async function open(who: { email: string; password: string }, width = 390, dark 
     const res = await POST(new Request("http://x/api/family-push", { method: "POST", headers: { authorization: req.headers()["authorization"] ?? "", "content-type": "application/json" }, body: req.postData() ?? "{}" }));
     await route.fulfill({ status: res.status, contentType: "application/json", body: await res.text() });
   });
-  // Cloudinary upload: answer with an image the dev server serves.
+  // Cloudinary upload: answer with a real-looking Cloudinary link (the rules accept only those,
+  // since Chat D) and serve that image from the repo, so nothing goes to the internet.
   await page.route("https://api.cloudinary.com/**", (route: any) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ secure_url: `${APP}/logo.png`, public_id: "qa/logo" }) }),
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ secure_url: QA_PHOTO, public_id: "qa/logo" }) }),
   );
+  await page.route(QA_PHOTO, (route: any) => route.fulfill({ status: 200, contentType: "image/png", body: fs.readFileSync("public/logo.png") }));
   await login(page, who);
   return page;
 }
@@ -198,8 +201,11 @@ await check("Delete everything: data, group and sign-in gone, back on the login 
   await page.getByRole("button", { name: "Delete everything" }).click();
   await page.waitForURL((u: URL) => u.pathname.startsWith("/login"), { timeout: 20000 });
   must(!(await getDoc(doc(mate.db, "families", "G")).then((d) => d.exists()).catch(() => false)), "group still there");
-  const left = await getDocs(query(collection(mate.db, "users"), where("uid", "==", me.uid)));
-  must(left.empty, "profile still there");
+  // users/{uid} is private since rules v4, so check with admin access.
+  const userDoc = await realFetch(`${FS}/v1/projects/${PROJECT}/databases/(default)/documents/users/${me.uid}`, { headers: { authorization: "Bearer owner" } });
+  must(userDoc.status === 404, "profile still there");
+  const profileDoc = await realFetch(`${FS}/v1/projects/${PROJECT}/databases/(default)/documents/profiles/${me.uid}`, { headers: { authorization: "Bearer owner" } });
+  must(profileDoc.status === 404, "public profile still there");
   const lookup = (await (await realFetch(`${AUTH}/identitytoolkit.googleapis.com/v1/projects/${PROJECT}/accounts:lookup`, {
     method: "POST", headers: { "content-type": "application/json", authorization: "Bearer owner" }, body: JSON.stringify({ localId: [me.uid] }),
   })).json()) as any;

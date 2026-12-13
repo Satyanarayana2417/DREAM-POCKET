@@ -30,6 +30,7 @@ import { optimizedImage } from "@/lib/cloudinary";
 import { FullPageLoader } from "@/components/Loader";
 import { downloadReceiptFile, shareReceipt } from "@/lib/receipt-generator";
 import { dateLocale, formatDate, t, tCategory, tRich, tk } from "@/lib/i18n";
+import { friendlyError } from "@/lib/net-errors";
 
 import {
   Dialog,
@@ -197,7 +198,7 @@ function ExpenseDetailPage() {
       navigate({ to: "/expenses" });
     },
     onError: (error: any) => {
-      toast.error(error.message || t("Failed to delete expense"));
+      toast.error(friendlyError(error, error?.message || t("Failed to delete expense")));
       setIsDeleting(false);
     },
   });

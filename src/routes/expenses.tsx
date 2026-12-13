@@ -50,6 +50,7 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { ExpenseDetailsDialog } from "@/components/ExpenseDetailsDialog";
 import { dateLocale, t, tCategory, tRich, tk } from "@/lib/i18n";
+import { friendlyError } from "@/lib/net-errors";
 
 // Count lines below choose one of these keys.
 tk("<n>{count}</n> transaction found");
@@ -492,7 +493,7 @@ function ExpensesRoute() {
               </div>
             ) : isError ? (
               <div className="fade-in m-3 rounded-2xl bg-destructive/10 px-4 py-8 text-center text-[14px] font-medium text-destructive">
-                {t("Failed to load transactions: {error}", { error: error?.message || t("Unknown error") })}
+                {t("Failed to load transactions: {error}", { error: friendlyError(error, error?.message || t("Unknown error")) })}
               </div>
             ) : filteredExpenses.length > 0 ? (
               <div>

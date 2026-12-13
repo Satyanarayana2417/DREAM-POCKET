@@ -11,6 +11,7 @@ import { todayISO, currentMonthKey, monthLabel } from "@/lib/expense-utils";
 import { uploadToCloudinary } from "@/lib/cloudinary";
 import { ExpenseForm, type ExpenseFormValues } from "@/components/ExpenseForm";
 import { t, tk } from "@/lib/i18n";
+import { friendlyError } from "@/lib/net-errors";
 
 type AddExpenseSearch = {
   source?: string;
@@ -70,7 +71,7 @@ function AddExpenseRoute() {
           const res = await uploadToCloudinary(file, setUploadProgress);
           imageUrl = res.url;
         } catch (err) {
-          throw new Error(t("Failed to upload receipt image. Please try again."));
+          throw new Error(friendlyError(err, t("Failed to upload receipt image. Please try again.")));
         }
       }
 
@@ -134,7 +135,7 @@ function AddExpenseRoute() {
       }
     },
     onError: (error: any) => {
-      toast.error(error.message || t("Failed to add expense"));
+      toast.error(friendlyError(error, error?.message || t("Failed to add expense")));
     },
   });
 

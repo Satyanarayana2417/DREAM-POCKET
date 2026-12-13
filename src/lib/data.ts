@@ -25,9 +25,10 @@ import {
 
 import { firebaseAuth, firebaseDb, appCheckHeaders } from "./firebase";
 import { t } from "./i18n";
-import type { Budget, Income, Expense, Family, FamilyMember, FamilyBudget, FamilyExpense, FamilyInvitation } from "./expense-utils";
+import type { Budget, Income, Expense, Family, FamilyMember, FamilyBudget, FamilyExpense, FamilyInvitation, FamilyEvent } from "./expense-utils";
+import type { GroupPerms } from "./group-perms";
 import { applyPayment, type TravelSettings, type TravelWeekDoc, type TravelPayment, type TravelExpense } from "./travel";
-import { historyCutoff } from "./family-history";
+import { historyCutoff, historyFromSeconds } from "./family-history";
 
 /* ---------------------------------- users --------------------------------- */
 
@@ -58,7 +59,23 @@ export async function upsertUserDoc(input: {
       updatedAt: serverTimestamp(),
     });
   }
-  return (await getDoc(ref)).data() ?? null;
+  const saved = (await getDoc(ref)).data() ?? null;
+  void saveProfile(input.uid, {
+    username: (saved?.["username"] as string) || input.username || "",
+    photoURL: (saved?.["photoURL"] as string) ?? null,
+  });
+  return saved;
+}
+
+/**
+ * Public profile (profiles/{uid}: name + photo only) that group members and inviters see.
+ * users/{uid} is private (email, phone, settings). Best effort: the server fills missing ones.
+ */
+async function saveProfile(uid: string, p: { username?: string; photoURL?: string | null }) {
+  const data: Record<string, unknown> = { uid, updatedAt: serverTimestamp() };
+  if (p.username !== undefined) data.username = String(p.username).slice(0, 100);
+  if (p.photoURL !== undefined) data.photoURL = p.photoURL && /^https:\/\//.test(p.photoURL) ? p.photoURL : null;
+  await setDoc(doc(firebaseDb(), "profiles", uid), data, { merge: true }).catch(() => {});
 }
 
 export async function fetchUserDoc(uid: string) {
@@ -68,13 +85,48 @@ export async function fetchUserDoc(uid: string) {
 
 export async function updateUserDoc(uid: string, patch: Record<string, unknown>) {
   await updateDoc(doc(firebaseDb(), "users", uid), { ...patch, updatedAt: serverTimestamp() });
+  if ("username" in patch || "photoURL" in patch) {
+    await saveProfile(uid, {
+      ...("username" in patch ? { username: String(patch["username"] ?? "") } : {}),
+      ...("photoURL" in patch ? { photoURL: (patch["photoURL"] as string | null) ?? null } : {}),
+    });
+  }
 }
 
-export async function fetchUsersByIds(uids: string[]) {
-  if (!uids.length) return [];
-  const q = query(collection(firebaseDb(), "users"), where("uid", "in", uids));
-  const snap = await getDocs(q);
-  return snap.docs.map((d) => d.data());
+export type PublicProfile = { uid: string; username?: string; photoURL?: string | null };
+
+/** Public profiles (name, photo) of these people. Missing ones are asked from the server once. */
+export async function fetchUsersByIds(uids: string[], familyId?: string): Promise<PublicProfile[]> {
+  const ids = [...new Set(uids.filter(Boolean))];
+  if (!ids.length) return [];
+  const snaps = await Promise.all(ids.map((id) => getDoc(doc(firebaseDb(), "profiles", id)).catch(() => null)));
+  const found = snaps.filter((s) => s?.exists()).map((s) => ({ uid: s!.id, ...(s!.data() as Omit<PublicProfile, "uid">) }));
+  const missing = ids.filter((id) => !found.some((p) => p.uid === id));
+  if (missing.length && familyId) {
+    const out = await callFamilyApi<{ profiles?: PublicProfile[] }>({ type: "member-profiles", familyId }).catch(() => null);
+    for (const p of out?.profiles ?? []) if (missing.includes(p.uid)) found.push(p);
+  }
+  return found;
+}
+
+/** "Add member": the person with exactly this email (checked on the server), or null. */
+export async function findUserByEmail(email: string): Promise<PublicProfile | null> {
+  const out = await callFamilyApi<{ user?: PublicProfile | null }>({ type: "find-user", email: email.trim() });
+  return out.user ?? null;
+}
+
+/** POST to api/family-push.ts as the signed-in user; throws with the server's error code. */
+async function callFamilyApi<T>(body: Record<string, unknown>): Promise<T> {
+  const token = await firebaseAuth().currentUser?.getIdToken();
+  if (!token) throw new Error("signed out");
+  const res = await fetch("/api/family-push", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...(await appCheckHeaders()) },
+    body: JSON.stringify(body),
+  });
+  const out = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) throw new Error(out.error || `request failed ${res.status}`);
+  return out;
 }
 
 /* -------------------------------- expenses -------------------------------- */
@@ -245,15 +297,6 @@ export async function fetchFamilyById(familyId: string): Promise<Family | null> 
   return snap.exists() ? { id: snap.id, ...(snap.data() as Omit<Family, "id">) } : null;
 }
 
-export async function fetchAllUsers() {
-  const q = query(
-    collection(firebaseDb(), "users"),
-    limit(100)
-  );
-  const snap = await getDocs(q);
-  return snap.docs.map((d) => d.data());
-}
-
 export async function createFamilyInvitation(familyId: string, familyName: string, invitedUserId: string, invitedBy: string) {
   const familyRef = doc(firebaseDb(), "families", familyId);
   const fam = await getDoc(familyRef);
@@ -291,6 +334,7 @@ export async function sendFamilyPush(
   body:
     | { type: "invite"; invitationId: string }
     | { type: "joined"; familyId: string }
+    | { type: "join-request"; familyId: string }
     | { type: "accepted"; invitationId: string }
     | { type: "declined"; invitationId: string }
     | { type: "history"; familyId: string; memberId: string }
@@ -346,12 +390,51 @@ export async function deleteMyAccount(): Promise<{ authDeleted: boolean }> {
   return { authDeleted: !!out.authDeleted };
 }
 
-/** Owner only (rules: ownerEdit): rename the group and/or change its photo (null = remove). */
+/**
+ * Admin, or members when "Edit group settings" is on (rules: ownerEdit / memberEdit): rename the
+ * group and/or change its photo (null = remove). The open join link shows the same name and photo.
+ */
 export async function updateFamilyInfo(familyId: string, patch: { familyName?: string; photoUrl?: string | null }) {
+  const db = firebaseDb();
+  const ref = doc(db, "families", familyId);
   const data: Record<string, unknown> = { updatedAt: serverTimestamp() };
   if (patch.familyName !== undefined) data.familyName = patch.familyName.trim().slice(0, 100);
   if (patch.photoUrl !== undefined) data.photoUrl = patch.photoUrl === null ? deleteField() : patch.photoUrl;
-  await updateDoc(doc(firebaseDb(), "families", familyId), data);
+  const fam = await fetchFamilyById(familyId);
+  const batch = writeBatch(db);
+  batch.update(ref, data);
+  if (fam?.inviteCode) {
+    const next = { ...fam, ...(data.familyName !== undefined ? { familyName: data.familyName as string } : {}) };
+    const photo = patch.photoUrl !== undefined ? patch.photoUrl : (fam.photoUrl ?? null);
+    batch.update(doc(db, "familyInviteLinks", fam.inviteCode), linkFields({ ...next, photoUrl: photo ?? undefined }));
+  }
+  await batch.commit().catch(async (e) => {
+    // The link may already be off (reset): save the group change alone.
+    if ((e as { code?: string })?.code !== "permission-denied" || !fam?.inviteCode) throw e;
+    await updateDoc(ref, data);
+  });
+}
+
+/** Admin only: the group's permissions. The open join link carries the "approve" setting. */
+export async function saveGroupPerms(familyId: string, perms: GroupPerms) {
+  const db = firebaseDb();
+  const fam = await fetchFamilyById(familyId);
+  const batch = writeBatch(db);
+  batch.update(doc(db, "families", familyId), { perms, updatedAt: serverTimestamp() });
+  if (fam?.inviteCode) batch.update(doc(db, "familyInviteLinks", fam.inviteCode), linkFields({ ...fam, perms }));
+  await batch.commit().catch(async (e) => {
+    if ((e as { code?: string })?.code !== "permission-denied" || !fam?.inviteCode) throw e;
+    await updateDoc(doc(db, "families", familyId), { perms, updatedAt: serverTimestamp() });
+  });
+}
+
+/** What the public join link shows: the group's name, photo and whether the admin approves joins. */
+function linkFields(f: Pick<Family, "familyName" | "photoUrl" | "perms">) {
+  return {
+    familyName: f.familyName,
+    photoUrl: f.photoUrl ? f.photoUrl : deleteField(),
+    approve: f.perms?.approveMembers === true,
+  };
 }
 
 /** Live status of one invitation (pending / accepted / declined), or null when it is gone. */
@@ -370,6 +453,9 @@ export type FamilyInviteLink = {
   familyName: string;
   createdBy: string;
   createdByName?: string;
+  photoUrl?: string;
+  /** The admin approves people who join with this link. */
+  approve?: boolean;
   active: boolean;
 };
 
@@ -387,12 +473,15 @@ export async function fetchInviteLink(code: string): Promise<FamilyInviteLink | 
   return snap.exists() ? ({ code: snap.id, ...(snap.data() as Omit<FamilyInviteLink, "code">) } as FamilyInviteLink) : null;
 }
 
-async function createInviteLink(familyId: string, familyName: string, uid: string) {
+async function createInviteLink(fam: Family, uid: string) {
+  const familyId = fam.id;
   const code = newInviteCode();
   const me = await fetchUserDoc(uid);
   await setDoc(doc(firebaseDb(), "familyInviteLinks", code), {
     familyId,
-    familyName,
+    familyName: fam.familyName,
+    ...(fam.photoUrl ? { photoUrl: fam.photoUrl } : {}),
+    approve: fam.perms?.approveMembers === true,
     createdBy: uid,
     createdByName: (me?.["username"] as string) || "",
     active: true,
@@ -408,10 +497,10 @@ export async function getOrCreateInviteLink(familyId: string, uid: string): Prom
   if (!fam) throw new Error(t("Family not found"));
   const current = (fam as Family & { inviteCode?: string }).inviteCode;
   if (current) {
-    const link = await fetchInviteLink(current);
+    const link = await fetchInviteLink(current).catch(() => null);
     if (link?.active) return current;
   }
-  return createInviteLink(familyId, fam.familyName, uid);
+  return createInviteLink(fam, uid);
 }
 
 /** Turns the old link off and makes a new one (like WhatsApp "Reset link"). */
@@ -420,42 +509,110 @@ export async function resetInviteLink(familyId: string, uid: string): Promise<st
   if (!fam) throw new Error(t("Family not found"));
   const current = (fam as Family & { inviteCode?: string }).inviteCode;
   if (current) await updateDoc(doc(firebaseDb(), "familyInviteLinks", current), { active: false }).catch(() => {});
-  return createInviteLink(familyId, fam.familyName, uid);
+  return createInviteLink(fam, uid);
 }
 
-/** Joins the family behind a link. Returns the family id (also when already a member). */
-export async function joinFamilyByLink(code: string, uid: string): Promise<string> {
-  const link = await fetchInviteLink(code);
+/** The group, when you can open it (member or invited); null otherwise (also when it is gone). */
+export async function fetchFamilyIfMember(familyId: string): Promise<Family | null> {
+  return fetchFamilyById(familyId).catch(() => null);
+}
+
+/**
+ * Joins the family behind a link (via "qr" when the QR code was scanned). Returns the family id,
+ * also when already a member. When the admin approves new members, a join request is sent
+ * instead and `requested` is true.
+ */
+export async function joinFamilyByLink(
+  code: string,
+  uid: string,
+  via: "link" | "qr" = "link",
+): Promise<{ familyId: string; requested?: boolean }> {
+  const link = await fetchInviteLink(code).catch(() => null);
   if (!link || !link.active) throw new Error(t("This invite link is no longer valid. Ask for a new one."));
-  const fam = await fetchFamilyById(link.familyId);
-  if (!fam) throw new Error(t("This family no longer exists."));
-  if (fam.memberIds.includes(uid)) return fam.id;
+  const famId = link.familyId;
+  // Non-members can't read the group (it carries the link code); members can.
+  const fam = await fetchFamilyIfMember(famId);
+  if (fam?.memberIds.includes(uid)) return { familyId: famId };
+
+  if (link.approve) {
+    await setDoc(doc(firebaseDb(), `families/${famId}/joinRequests`, uid), {
+      userId: uid,
+      inviteCode: code,
+      via,
+      createdAt: serverTimestamp(),
+    });
+    void sendFamilyPush({ type: "join-request", familyId: famId });
+    return { familyId: famId, requested: true };
+  }
 
   // One write: joining and the member row (with the link's code) go together, so the rules can
   // check the joiner really holds the family's current link.
-  await joinWrites(fam.id, uid, { joinedVia: "link", inviteCode: code });
+  await joinWrites(famId, uid, { joinedVia: via, inviteCode: code });
   // Any invitation still waiting for this family is now answered.
   const pending = await getDocs(
     query(collection(firebaseDb(), "familyInvitations"), where("invitedUserId", "==", uid), where("status", "==", "pending")),
   );
   await Promise.all(
-    pending.docs.filter((d) => d.data()["familyId"] === fam.id).map((d) => updateDoc(d.ref, { status: "accepted" })),
+    pending.docs.filter((d) => d.data()["familyId"] === famId).map((d) => updateDoc(d.ref, { status: "accepted" })),
   );
-  // The owner's note + push (saved by the server)
-  void sendFamilyPush({ type: "joined", familyId: fam.id });
-  return fam.id;
+  // Everyone's note + push and the "joined using this group's invite link" message (server)
+  void sendFamilyPush({ type: "joined", familyId: famId });
+  return { familyId: famId };
+}
+
+/** Your join request to this group, if one is waiting. */
+export async function fetchMyJoinRequest(familyId: string, uid: string): Promise<boolean> {
+  const snap = await getDoc(doc(firebaseDb(), `families/${familyId}/joinRequests`, uid)).catch(() => null);
+  return !!snap?.exists();
+}
+
+export async function cancelJoinRequest(familyId: string, uid: string) {
+  await deleteDoc(doc(firebaseDb(), `families/${familyId}/joinRequests`, uid));
+}
+
+export type JoinRequest = { userId: string; via?: string; createdAt?: { seconds: number } | null };
+
+/** Admin: people waiting for approval, live. */
+export function subscribeJoinRequests(familyId: string, on: (r: JoinRequest[]) => void): () => void {
+  return onSnapshot(
+    collection(firebaseDb(), `families/${familyId}/joinRequests`),
+    (snap) => on(snap.docs.map((d) => d.data() as JoinRequest)),
+    () => on([]),
+  );
+}
+
+/** Admin: let a person in (or not). Done by the server, which adds them and tells the group. */
+export async function answerJoinRequest(familyId: string, userId: string, approve: boolean) {
+  await callFamilyApi({ type: "approve-join", familyId, userId, approve });
+}
+
+/** Leave the group. The admin leaving hands the group to the longest member (alone: deleted). */
+export async function leaveFamily(familyId: string) {
+  await callFamilyApi({ type: "leave-family", familyId });
+}
+
+export type ReportReason = "spam" | "scam" | "abuse" | "other";
+
+/** "Report group": saved for the app's team. */
+export async function reportFamily(familyId: string, familyName: string, reason: ReportReason, text: string) {
+  await addDoc(collection(firebaseDb(), "groupReports"), {
+    familyId,
+    familyName: familyName.slice(0, 100),
+    reporterId: firebaseAuth().currentUser?.uid ?? "",
+    reason,
+    text: text.trim().slice(0, 500),
+    createdAt: serverTimestamp(),
+  });
 }
 
 /**
  * Joining a family: adds you to memberIds and writes your member row (joined time = server time)
  * in one batch. The rules accept a join only together with that row.
- * Fallback: until the stricter rules (rules v2, 2026-12-06) are published, the old rules refuse
- * the batch, so the same two writes are made one after the other, like before.
  */
 async function joinWrites(
   familyId: string,
   uid: string,
-  via: { joinedVia?: "link"; inviteCode?: string } = {},
+  via: { joinedVia?: "link" | "qr"; inviteCode?: string } = {},
   invitationId?: string,
 ) {
   const db = firebaseDb();
@@ -467,15 +624,7 @@ async function joinWrites(
   batch.update(famRef, famPatch);
   batch.set(memberRef, row);
   if (invitationId) batch.update(doc(db, "familyInvitations", invitationId), { status: "accepted" });
-  try {
-    await batch.commit();
-  } catch (e) {
-    if ((e as { code?: string })?.code !== "permission-denied") throw e;
-    await updateDoc(famRef, famPatch);
-    const { inviteCode: _code, ...oldRow } = row;
-    await setDoc(memberRef, oldRow);
-    if (invitationId) await updateDoc(doc(db, "familyInvitations", invitationId), { status: "accepted" });
-  }
+  await batch.commit();
 }
 
 export async function acceptInvitation(familyId: string, userId: string, invitationId?: string) {
@@ -560,12 +709,22 @@ function historySince(
   members: FamilyMember[],
 ): Timestamp | null {
   if (historyCutoff(viewerUid, family, members) === null) return null;
-  return (members.find((m) => m.userId === viewerUid)?.joinedAt as Timestamp | undefined) ?? null;
+  const me = members.find((m) => m.userId === viewerUid);
+  const joined = (me?.joinedAt as Timestamp | undefined) ?? null;
+  // History sent from a date before joining: ask from then (the rules accept exactly that time).
+  const from = historyFromSeconds(me);
+  if (joined && from !== null && from < joined.seconds) return me!.historyFrom as Timestamp;
+  return joined;
 }
 
 function familyExpensesQuery(db: Firestore, familyId: string, since: Timestamp | null) {
   const c = collection(db, `families/${familyId}/expenses`);
   return since ? query(c, where("createdAt", ">=", since)) : c;
+}
+
+function familyEventsQuery(db: Firestore, familyId: string, since: Timestamp | null) {
+  const c = collection(db, `families/${familyId}/events`);
+  return since ? query(c, where("at", ">=", since)) : c;
 }
 
 const newestFirst = (a: FamilyExpense, b: FamilyExpense) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
@@ -611,6 +770,8 @@ export function subscribeFamilyLive(
     members: (m: FamilyMember[]) => void;
     expenses: (e: FamilyExpense[]) => void;
     travelWeeks: (w: Record<string, TravelWeekDoc>) => void;
+    /** System messages ("X added Y", "Y joined using this group's invite link", history sent). */
+    events?: (e: FamilyEvent[]) => void;
     /** The group was deleted (or you can no longer open it). */
     gone?: () => void;
   },
@@ -622,12 +783,22 @@ export function subscribeFamilyLive(
   let members: FamilyMember[] | null = null;
   let expKey = "";
   let stopExpenses: (() => void) | null = null;
+  let stopEvents: (() => void) | null = null;
   const listenExpenses = () => {
     if (!fam || !members) return;
     const since = historySince(viewerUid, fam, members);
     const key = since ? `${since.seconds}.${since.nanoseconds}` : "all";
     if (key === expKey) return;
     expKey = key;
+    stopEvents?.();
+    stopEvents = on.events
+      ? onSnapshot(
+          familyEventsQuery(db, familyId, since),
+          (snap) =>
+            on.events?.(snap.docs.map((d) => ({ id: d.id, ...(d.data({ serverTimestamps: "estimate" }) as Omit<FamilyEvent, "id">) }))),
+          () => on.events?.([]),
+        )
+      : null;
     stopExpenses?.();
     stopExpenses = onSnapshot(
       familyExpensesQuery(db, familyId, since),
@@ -670,6 +841,7 @@ export function subscribeFamilyLive(
       },
     ),
     () => stopExpenses?.(),
+    () => stopEvents?.(),
     // Travel weeks are only read when the mode is used; a missing/blocked collection is fine.
     onSnapshot(
       collection(db, `families/${familyId}/travelWeeks`),
@@ -681,20 +853,23 @@ export function subscribeFamilyLive(
 }
 
 /**
- * Owner only (checked by the caller): share the expenses added before this member joined with
- * this one member (WhatsApp-style "send history"), or hide them again. Others are not affected.
- * The member gets a note (+ push) when it is shared.
+ * "Send history" (admin, or members when the group allows it; checked by the caller and the
+ * rules): share the expenses added before this member joined with this one member, all of them
+ * ("all") or from a date on, or hide them again (null). Others are not affected. The member gets a
+ * note (+ push) and the group chat shows "X sent Y message history that starts on <date>".
  */
 export async function setMemberHistory(
   familyId: string,
   memberId: string,
-  share: boolean,
+  share: "all" | Date | null | boolean,
 ) {
+  const value = share === true || share === "all" ? "all" : share instanceof Date ? share : null;
   await updateDoc(doc(firebaseDb(), `families/${familyId}/members`, memberId), {
-    historyFrom: share ? "all" : deleteField(),
+    historyFrom: value === null ? deleteField() : value,
   });
-  // The member's note + push (saved by the server)
-  if (share) void sendFamilyPush({ type: "history", familyId, memberId });
+  if (value === null) return;
+  // The member's note + push and the chat message (saved by the server)
+  void sendFamilyPush({ type: "history", familyId, memberId });
 }
 
 /** Owner only (checked by the caller): turn Travel Tracker Mode on/off and choose who pays. */

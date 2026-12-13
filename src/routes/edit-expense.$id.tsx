@@ -10,6 +10,7 @@ import { CATEGORY_NAMES } from "@/lib/expense-utils";
 import { uploadToCloudinary } from "@/lib/cloudinary";
 import { FullPageLoader } from "@/components/Loader";
 import { t, tk } from "@/lib/i18n";
+import { friendlyError } from "@/lib/net-errors";
 import { ExpenseForm, UPI_APPS, PAYMENT_METHODS, type ExpenseFormValues } from "@/components/ExpenseForm";
 
 export const Route = createFileRoute("/edit-expense/$id")({
@@ -78,7 +79,7 @@ function EditExpenseRoute() {
           const res = await uploadToCloudinary(file, setUploadProgress);
           imageUrl = res.url;
         } catch (err) {
-          throw new Error(t("Failed to upload image. Please try again."));
+          throw new Error(friendlyError(err, t("Failed to upload image. Please try again.")));
         }
       }
 
@@ -129,7 +130,7 @@ function EditExpenseRoute() {
       navigate({ to: backTo });
     },
     onError: (error: any) => {
-      toast.error(error.message || t("Failed to update expense"));
+      toast.error(friendlyError(error, error?.message || t("Failed to update expense")));
     },
   });
 
@@ -143,7 +144,7 @@ function EditExpenseRoute() {
       navigate({ to: backTo });
     },
     onError: (error: any) => {
-      toast.error(error.message || t("Failed to delete expense"));
+      toast.error(friendlyError(error, error?.message || t("Failed to delete expense")));
     },
   });
 

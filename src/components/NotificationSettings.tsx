@@ -4,11 +4,10 @@ import { Label } from "@/components/ui/label";
 import { Bell, Activity, Target, PieChart, Users } from "lucide-react";
 import { SettingsGroup, SettingsRow } from "@/components/SettingsUI";
 import { useAuth } from "@/lib/auth";
-import { requestNotificationPermissionAndSaveToken, disableNotifications, defaultPreferences, pushHelp, pushStatus, type NotificationPreferences } from "@/lib/notifications";
+import { requestNotificationPermissionAndSaveToken, disableNotifications, defaultPreferences, pushHelp, pushStatus, pushTurnedOff, syncPushToken, type NotificationPreferences } from "@/lib/notifications";
 import { doc, onSnapshot } from "firebase/firestore";
-import { firebaseDb, firebaseMessaging } from "@/lib/firebase";
+import { firebaseDb } from "@/lib/firebase";
 import { toast } from "sonner";
-import { getToken } from "firebase/messaging";
 import { Capacitor } from "@capacitor/core";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { t } from "@/lib/i18n";
@@ -29,51 +28,28 @@ export function NotificationSettings() {
 
     let unsubscribe: (() => void) | undefined;
 
+    // ON = the phone allows notifications and the user did not switch them off on this device.
+    // The saved token is kept up to date here (syncPushToken), so a token the browser replaced
+    // by itself no longer shows the switch as OFF (see the root-cause note in notifications.ts).
     const checkStatus = async () => {
+      const on = pushStatus() === "granted" && !pushTurnedOff(user.uid);
+      setIsEnabled(on);
+      if (!on) {
+        setLoading(false);
+        return;
+      }
       try {
-        const messaging = await firebaseMessaging();
-        if (!messaging) {
-          setLoading(false);
-          return;
-        }
-
-        if (typeof Notification === "undefined" || Notification.permission !== "granted") {
-          setIsEnabled(false);
-          setLoading(false);
-          return;
-        }
-
-        const registration = await navigator.serviceWorker.getRegistration();
-        if (!registration) {
-          setIsEnabled(false);
-          setLoading(false);
-          return;
-        }
-        const token = await getToken(messaging, { 
-          vapidKey: import.meta.env['VITE_FIREBASE_VAPID_KEY'],
-          serviceWorkerRegistration: registration,
-        });
-
+        const token = await syncPushToken(user.uid, true);
         if (token) {
-          // Listen to the specific token document in Firestore to get preferences and status
-          unsubscribe = onSnapshot(doc(firebaseDb(), `users/${user.uid}/fcmTokens`, token), (doc) => {
-            if (doc.exists()) {
-              setIsEnabled(true);
-              const data = doc.data();
-              if (data && data['preferences']) {
-                setPreferences(data['preferences'] as NotificationPreferences);
-              }
-            } else {
-              setIsEnabled(false);
-            }
-            setLoading(false);
+          // The token doc holds this device's preferences.
+          unsubscribe = onSnapshot(doc(firebaseDb(), `users/${user.uid}/fcmTokens`, token), (snap) => {
+            const data = snap.data();
+            if (data && data['preferences']) setPreferences(data['preferences'] as NotificationPreferences);
           });
-        } else {
-          setIsEnabled(false);
-          setLoading(false);
         }
       } catch (err) {
-        setIsEnabled(false);
+        console.warn("push token sync failed", err);
+      } finally {
         setLoading(false);
       }
     };
@@ -109,7 +85,7 @@ export function NotificationSettings() {
           setHelp(pushHelp(pushStatus()));
         }
       } else {
-        await disableNotifications(user.uid);
+        await disableNotifications(user.uid, true);
         toast.success(t("Push notifications disabled."));
       }
     } catch (err) {

@@ -12,6 +12,7 @@ import { AppLockProvider } from "../components/AppLockProvider";
 import { ThemeProvider } from "../components/theme-provider";
 import { MotionEffects } from "../components/MotionEffects";
 import { MoneyAnimationLayer } from "../components/MoneyAnimation";
+import { LaunchIntro } from "../components/LaunchIntro";
 import { Toaster } from "../components/ui/sonner";
 import { I18nProvider, LanguageRemount, t } from "../lib/i18n";
 
@@ -42,15 +43,19 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
+  // A page that failed because the phone is offline says so, instead of "went wrong on our end".
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="stagger max-w-md text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          {t("This page didn't load")}
+          {offline ? t("You're offline.") : t("This page didn't load")}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {t("Something went wrong on our end. You can try refreshing or head back home.")}
+          {offline
+            ? t("This page needs the internet. Connect and tap Try again.")
+            : t("Something went wrong on our end. You can try refreshing or head back home.")}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
@@ -93,6 +98,7 @@ function RootComponent() {
             <StatusBarColor />
             <MotionEffects />
             <MoneyAnimationLayer />
+            <LaunchIntro />
             {/* Every toast() in the app shows here (success, errors, "UPI ID saved"…) */}
             <Toaster />
           </AppLockProvider>

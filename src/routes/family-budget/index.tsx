@@ -2,7 +2,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { GroupAvatar } from "@/components/GroupAvatar";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Users, Plus, Check, X, Mail, ChevronRight, MessageSquarePlus, Search } from "lucide-react";
+import { Users, Plus, Check, X, Mail, ChevronRight, MessageSquarePlus, Search, ScanLine } from "lucide-react";
+import { InviteScanner, inviteCodeFrom } from "@/components/InviteScanner";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -56,6 +57,7 @@ function FamilyBudgetRoute() {
   const [linkText, setLinkText] = useState("");
   const { invites: openInvites } = Route.useSearch();
   const [invitesOpen, setInvitesOpen] = useState(Boolean(openInvites));
+  const [scanOpen, setScanOpen] = useState(false);
   useEffect(() => {
     if (openInvites) setInvitesOpen(true);
   }, [openInvites]);
@@ -217,6 +219,7 @@ function FamilyBudgetRoute() {
           </button>
         )}
 
+        <InviteScanner open={scanOpen} onOpenChange={setScanOpen} />
         <Sheet open={invitesOpen} onOpenChange={setInvitesOpen}>
           <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-[28px] border-0 px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-3 md:mx-auto md:max-w-[520px]">
             <div aria-hidden className="mx-auto mb-4 h-1 w-10 rounded-full bg-foreground/15" />
@@ -229,16 +232,25 @@ function FamilyBudgetRoute() {
               className="mt-4 flex gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
-                const text = linkText.trim();
-                const m = text.match(/\/join\/([A-Za-z0-9]{6,32})(?![A-Za-z0-9])/) ?? text.match(/^([A-Za-z0-9]{12,32})$/);
-                if (!m) {
+                const code = inviteCodeFrom(linkText);
+                if (!code) {
                   toast.error(t("That doesn't look like an invite link."));
                   return;
                 }
                 setInvitesOpen(false);
-                navigate({ to: "/join/$code", params: { code: m[1] } });
+                navigate({ to: "/join/$code", params: { code } });
               }}
             >
+              {/* WhatsApp: scan a group's QR code to join */}
+              <button
+                type="button"
+                onClick={() => setScanOpen(true)}
+                aria-label={t("Scan QR code")}
+                title={t("Scan QR code")}
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-[#0a8a5f] text-white transition-[scale,background-color] duration-200 hover:bg-[#08774f] active:scale-95"
+              >
+                <ScanLine className="size-[21px]" strokeWidth={2.2} />
+              </button>
               <input
                 value={linkText}
                 onChange={(e) => setLinkText(e.target.value)}

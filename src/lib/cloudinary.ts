@@ -1,4 +1,5 @@
 import { t } from "./i18n";
+import { OfflineError, SlowNetworkError, isOffline } from "./net-errors";
 const CLOUD_NAME = "dnpc9cgta";
 const UPLOAD_PRESET = "expense manager";
 
@@ -10,6 +11,10 @@ export function uploadToCloudinary(
   onProgress?: (percent: number) => void,
 ): Promise<UploadResult> {
   return new Promise((resolve, reject) => {
+    if (isOffline()) {
+      reject(new OfflineError());
+      return;
+    }
     const form = new FormData();
     if (file instanceof File) {
       form.append("file", file);
@@ -41,7 +46,11 @@ export function uploadToCloudinary(
       }
     };
 
-    xhr.onerror = () => reject(new Error("Network error while uploading the receipt."));
+    xhr.onerror = () =>
+      reject(isOffline() ? new OfflineError() : new Error(t("Network problem. Check your connection and try again.")));
+    // A dropped connection can leave an upload hanging: stop after 90 s with a clear message.
+    xhr.timeout = 90_000;
+    xhr.ontimeout = () => reject(new SlowNetworkError());
     xhr.send(form);
   });
 }

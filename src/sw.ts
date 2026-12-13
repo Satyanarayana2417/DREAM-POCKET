@@ -60,21 +60,48 @@ self.addEventListener('notificationclick', (event) => {
 
   event.waitUntil(
     (async () => {
-      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      const app = windows.find((c) => new URL(c.url).origin === self.location.origin) as WindowClient | undefined;
+      const windows = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) as WindowClient[];
+      const ours = windows.filter((c) => new URL(c.url).origin === self.location.origin && c.frameType !== 'nested');
+      // The window the user sees first (installed app / focused tab), else any of ours.
+      const app = ours.find((c) => c.focused) || ours.find((c) => c.visibilityState === 'visible') || ours[0];
       if (app) {
-        // The open app moves to the page with its own router (no reload, no splash).
-        app.postMessage({ type: 'dp-navigate', url: path });
+        let focused: WindowClient | null = app;
         try {
-          return await app.focus();
+          focused = await app.focus();
         } catch {
-          return undefined;
+          /* focus needs the tap; it still counts here, but never block on it */
+        }
+        // The open app moves to the page with its own router (no reload, no splash) and says so.
+        // No answer (page frozen, killed or an old build without the listener): load the page.
+        if (await askToNavigate(focused || app, path)) return focused;
+        try {
+          if ('navigate' in app) return await app.navigate(absolute);
+        } catch {
+          /* not controlled by this worker: open a window instead */
         }
       }
       return self.clients.openWindow ? self.clients.openWindow(absolute) : undefined;
     })(),
   );
 });
+
+/** Asks an open page to show `path`; true when it confirms within 3 s. */
+function askToNavigate(client: WindowClient, path: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const timer = setTimeout(() => resolve(false), 3000);
+    channel.port1.onmessage = () => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    try {
+      client.postMessage({ type: 'dp-navigate', url: path }, [channel.port2]);
+    } catch {
+      clearTimeout(timer);
+      resolve(false);
+    }
+  });
+}
 
 /**
  * Every push is shown here (registered BEFORE Firebase Messaging, which then never sees it),

@@ -16,9 +16,11 @@
  * ring moves straight up: it is never slowed down on purpose.
  */
 import { useSyncExternalStore } from "react";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
+import { Capacitor } from "@capacitor/core";
 import { firebaseDb, isFirebaseReady } from "./firebase";
 import { t } from "./i18n";
+import { APP_VERSION } from "./appVersion";
 
 export type UpdatePhase = "idle" | "downloading" | "ready" | "checking" | "activating" | "reloading" | "error";
 
@@ -289,6 +291,26 @@ export async function remindAboutUpdate(uid: string | null | undefined, now = fa
     }
   } catch {
     /* not allowed here */
+  }
+}
+
+/* ------------------------------------------------------------ version on the server */
+
+/**
+ * Saves the version this device runs to the user's own doc (`users/{uid}.appVersion`), once per
+ * version per device. The 4x/day job compares it with /version.json and sends the "new version"
+ * notice + up to 3 reminders only to users still on an older one. Web only: native builds bundle
+ * their own code and are updated through the stores, so they never report (and get no reminders).
+ */
+export async function reportAppVersion(uid: string) {
+  try {
+    if (Capacitor.isNativePlatform() || !isFirebaseReady()) return;
+    const key = `dp-app-version:${uid}`;
+    if (ls(key) === APP_VERSION) return;
+    await updateDoc(doc(firebaseDb(), "users", uid), { appVersion: APP_VERSION });
+    ls(key, APP_VERSION);
+  } catch {
+    /* offline or the profile is not created yet: tried again on the next page */
   }
 }
 

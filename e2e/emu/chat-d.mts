@@ -1,7 +1,7 @@
 /**
  * QA only: Chat D screens (App permissions, Data & Privacy, About, licences, privacy policy) on
  * iPhone (WebKit) + Android (Chrome) at 390 and desktop 1440, light + dark. Checks no sideways
- * scroll, the dead "Data Usage" row is gone, About shows a version, privacy has no reCAPTCHA text.
+ * scroll, the dead "Data Usage" row is gone, About shows a version, privacy names reCAPTCHA (App Check key live since 2026-12-13).
  * The licences list itself is made at build time (/licenses.json), so dev shows its empty/error
  * state; the real list is checked on the live site.
  * Run: node --experimental-transform-types e2e/emu/chat-d.mts <playwright index.mjs> <shot dir> [engines] [widths]
@@ -36,7 +36,7 @@ const pages: [string, string, (page: any) => Promise<void>][] = [
   ["privacy", "/privacy", async (p) => {
     await p.getByText(/App permissions|permissions/i).first().waitFor({ timeout: 10000 });
     const txt = await p.locator("body").innerText();
-    if (/recaptcha/i.test(txt)) throw new Error("privacy still mentions reCAPTCHA");
+    if (!/recaptcha/i.test(txt)) throw new Error("privacy does not mention reCAPTCHA (App Check is on)");
   }],
 ];
 

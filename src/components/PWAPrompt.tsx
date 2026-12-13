@@ -38,8 +38,14 @@ export function PWAPrompt() {
   });
 
   useEffect(() => {
-    const handleOnline = () => setIsOffline(false);
-    const handleOffline = () => setIsOffline(true);
+    const handleOnline = () => {
+      setIsOffline(false);
+      toast.success(t("You're back online."), { id: "dp-online" });
+    };
+    const handleOffline = () => {
+      setIsOffline(true);
+      toast.dismiss("dp-online");
+    };
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
