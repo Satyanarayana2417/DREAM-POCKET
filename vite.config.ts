@@ -40,6 +40,14 @@ export default defineConfig({
           { src: 'maskable-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
           { src: 'maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
+        // Made by e2e/emu/store-shots.mts (sample data on the emulators).
+        screenshots: [
+          { src: 'screenshots/home.webp', sizes: '800x1600', type: 'image/webp', form_factor: 'narrow', label: 'Home: this month at a glance' },
+          { src: 'screenshots/add-expense.webp', sizes: '800x1600', type: 'image/webp', form_factor: 'narrow', label: 'Add an expense by voice, bill scan or typing' },
+          { src: 'screenshots/history.webp', sizes: '800x1600', type: 'image/webp', form_factor: 'narrow', label: 'History of every transaction' },
+          { src: 'screenshots/reports.webp', sizes: '800x1600', type: 'image/webp', form_factor: 'narrow', label: 'Monthly reports' },
+          { src: 'screenshots/home-wide.webp', sizes: '1440x900', type: 'image/webp', form_factor: 'wide', label: 'Dream Pocket on a computer' },
+        ],
         shortcuts: [
           { name: 'Add expense', short_name: 'Add', url: '/add-expense', icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }] },
           { name: 'Budget', url: '/budget', icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }] },

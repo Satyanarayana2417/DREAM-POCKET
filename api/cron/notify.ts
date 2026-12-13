@@ -842,5 +842,10 @@ export async function GET(request: Request): Promise<Response> {
     console.error("travel pass failed", e);
     travel = { error: String(e) };
   }
+  // Per-user details only for the cron itself (audit 2026-12-13: app kicks have no secret).
+  if (!authed) {
+    console.log("notify run", runId, JSON.stringify({ users: users.length, delivered: report, travel }));
+    return json({ ok: true, run: runId });
+  }
   return json({ ok: true, run: runId, users: users.length, delivered: report, travel });
 }

@@ -316,8 +316,10 @@ export async function POST(request: Request): Promise<Response> {
     for (const d of await query("familyBudgets", "familyId", familyId)) names.push(d.name);
     for (const d of await query("familyInvitations", "familyId", familyId)) if (val(d.fields?.status) === "pending") names.push(d.name);
     if (typeof fam.inviteCode === "string" && fam.inviteCode) names.push(`${docPrefix}familyInviteLinks/${fam.inviteCode}`);
+    // Older (reset) links of this group too: they name the group and its creator.
+    for (const d of await query("familyInviteLinks", "familyId", familyId)) names.push(d.name);
     names.push(`${docPrefix}families/${familyId}`); // last: the group itself
-    await commit(names.map((name) => ({ delete: name })));
+    await commit([...new Set(names)].map((name) => ({ delete: name })));
     for (const member of (Array.isArray(fam.memberIds) ? fam.memberIds : []) as string[]) {
       if (member === uid) continue;
       const t = translator(await langOf(member));
@@ -450,7 +452,9 @@ export async function POST(request: Request): Promise<Response> {
       const names: string[] = [];
       for (const c of ["expenses", "budgets", "monthlyIncome", "familyBudgets"]) for (const d of await query(c, "userId", uid)) names.push(d.name);
       for (const f of ["invitedUserId", "invitedBy"]) for (const d of await query("familyInvitations", f, uid)) names.push(d.name);
-      for (const sub of ["fcmTokens", "aiChats", "notificationsBin", "notifications"]) names.push(...(await listNames(`users/${uid}/${sub}`)));
+      // Join links you made (they carry your name and uid).
+      for (const d of await query("familyInviteLinks", "createdBy", uid)) names.push(d.name);
+      for (const sub of ["fcmTokens", "aiChats", "notificationsBin", "notifications", "notifState"]) names.push(...(await listNames(`users/${uid}/${sub}`)));
       names.push(`${docPrefix}users/${uid}`); // last: the profile itself
       await commit([...new Set(names)].map((name) => ({ delete: name })));
     } catch (e) {
@@ -513,8 +517,10 @@ export async function POST(request: Request): Promise<Response> {
     const p = payments[n];
     if (!p || p.by !== uid) return json({ error: "forbidden" }, 403);
     const me = await get(`users/${uid}`);
+    const memberIds = (Array.isArray(fam.memberIds) ? fam.memberIds : []) as string[];
     for (const [claimant, amt] of Object.entries((p.perMember ?? {}) as Record<string, number>)) {
-      if (claimant === uid) continue;
+      // Only current members of this group (audit 2026-12-13: perMember is written by the client).
+      if (claimant === uid || !memberIds.includes(claimant)) continue;
       const lang = await langOf(claimant);
       const t = translator(lang);
       targets.push({

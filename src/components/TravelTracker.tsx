@@ -375,7 +375,7 @@ export function WeekSummaryCard({
                 : tRich("<b>{amount}</b> paid by {name} · {time}", { b: (c) => <b className="num">{c}</b> }, { amount: formatINR(p.amount), name: nameOf(p.by), time: timeOf(p.at) })}
             </span>
             {p.proof && (
-              <a href={p.proof} target="_blank" rel="noreferrer" className="ml-auto shrink-0 pl-2 font-semibold underline underline-offset-2">
+              <a href={/^https:\/\//i.test(String(p.proof)) ? p.proof : undefined} target="_blank" rel="noreferrer" className="ml-auto shrink-0 pl-2 font-semibold underline underline-offset-2">
                 {t("View screenshot")}
               </a>
             )}

@@ -3,8 +3,8 @@
  * is not machine-translated). Written from what the code really does (2026-12-08):
  * Firebase Auth + Firestore + Cloud Messaging, Cloudinary uploads, Gemini via api/voice-expense.ts
  * and api/dream-ai.ts, Vercel hosting, localStorage drafts. Owner and place given by the founder
- * on 2026-12-08. 2026-12-09 (Chat D): permissions, App Check / reCAPTCHA, deleting without the app,
- * grievance contact.
+ * on 2026-12-08. 2026-12-09 (Chat D): permissions, deleting without the app,
+ * grievance contact. App Check / reCAPTCHA text left out until the key is live (add it back then).
  */
 export const LEGAL_UPDATED = "9 December 2026";
 /** The address the app's Contact Support button already uses (src/components/settings/HelpForms.tsx). */
@@ -43,7 +43,6 @@ export const PRIVACY: LegalSection[] = [
       "App Lock: if you turn on fingerprint or face lock, a setting and a device credential ID are saved. Your fingerprint or face never leaves your device; your phone does the check.",
       "Settings such as your language and theme.",
       "Our hosting provider receives standard request data, such as your IP address and browser type, to deliver the app and protect it from abuse.",
-      "App protection: the web app uses Firebase App Check with Google reCAPTCHA, which looks at signals from your browser and device to tell real app use from bots. Google's Privacy Policy and Terms of Service apply to reCAPTCHA.",
     ],
     after: ["We do not use advertising trackers or third-party analytics."],
   },
@@ -88,7 +87,6 @@ export const PRIVACY: LegalSection[] = [
       "Cloudinary: images you upload (receipts, profile photos, payment screenshots).",
       "Google Gemini API: voice, receipt photos and Dream AI questions, processed to give an answer.",
       "Vercel: hosts the app and runs our server functions (voice entry, Dream AI, notifications).",
-      "Google reCAPTCHA (through Firebase App Check): checks that requests come from the real app.",
     ],
     after: ["These providers may process data on servers outside your country, under their own terms and security."],
   },

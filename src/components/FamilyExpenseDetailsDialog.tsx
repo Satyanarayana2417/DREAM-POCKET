@@ -139,8 +139,9 @@ export function FamilyExpenseDetailsDialog({ expense, username, children, family
 
   const handleDownload = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (expense.imageUrl) {
-      window.open(expense.imageUrl, "_blank");
+    // https only: another member wrote this URL (audit 2026-12-13, no javascript: links).
+    if (expense.imageUrl && /^https:\/\//i.test(expense.imageUrl)) {
+      window.open(expense.imageUrl, "_blank", "noopener");
     }
   };
 

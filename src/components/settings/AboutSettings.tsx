@@ -1,5 +1,5 @@
 import { SettingsGroup, SettingsRow } from "@/components/SettingsUI";
-import { Star, ChevronRight, FileText, Sparkles, Scale, Info, Heart } from "lucide-react";
+import { Star, FileText, Sparkles, Scale, Info, Heart } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { t } from "@/lib/i18n";
 import { APP_VERSION } from "@/lib/whatsNew";
@@ -54,9 +54,7 @@ export function AboutSettings() {
           iconBg="bg-pink-500"
           title={t("Rate the App")}
           onClick={() => navigate({ to: "/rate" })}
-        >
-          <ChevronRight className="size-4 text-muted-foreground" />
-        </SettingsRow>
+        />
       </SettingsGroup>
 
       <div className="flex flex-col items-center pb-8 pt-2 text-center">
