@@ -31,6 +31,12 @@ type Variant = {
   coin: string;
   /** how far above the jar the coins start (% of the picture) */
   fall: number;
+  /** the jar cut out of this photo (same size, transparent elsewhere): drawn over the falling money */
+  front: string;
+  /** top of the coin pile inside the jar (% of the picture): money disappears there */
+  pile: number;
+  /** half the width of the jar's mouth (% of the picture width) */
+  lip: number;
 };
 
 const VARIANTS: Record<"wide" | "phone", Variant> = {
@@ -47,10 +53,13 @@ const VARIANTS: Record<"wide" | "phone", Variant> = {
     // Far right: the jar lands in the middle of a laptop screen, left of the login card.
     anchor: "91% 70%",
     specks: 36,
-    mouth: { x: 58, y: 65.5 },
+    mouth: { x: 58.1, y: 64.1 },
     jar: { x: 58, y: 77 },
-    coin: "4.4cqh",
-    fall: 30,
+    coin: "5cqh",
+    fall: 17,
+    front: "/hero/jar-wide.webp",
+    pile: 75,
+    lip: 2.4,
   },
   phone: {
     src: "/auth-hero-phone.webp",
@@ -64,10 +73,13 @@ const VARIANTS: Record<"wide" | "phone", Variant> = {
     ],
     anchor: "50% 60%",
     specks: 20,
-    mouth: { x: 48.7, y: 63.5 },
+    mouth: { x: 48.5, y: 62.7 },
     jar: { x: 48.7, y: 75 },
     coin: "8.4cqh",
-    fall: 30,
+    fall: 15,
+    front: "/hero/jar-phone.webp",
+    pile: 73.8,
+    lip: 6.2,
   },
 };
 
@@ -80,7 +92,12 @@ const SPECKS = [
   { x: 29, y: 88, d: 3.3, s: 3 },
 ];
 
-type Drop = { id: number; dx: number; delay: number; size: number; spin: number };
+type Drop = { id: number; dx: number; delay: number; size: number; spin: number; src: string; note: boolean };
+
+/** Real-looking Indian money (scripts/make-hero-money.py): mostly coins, now and then a note. */
+const COINS = ["/hero/coin-1.png", "/hero/coin-2.png", "/hero/coin-5.png", "/hero/coin-10.png", "/hero/coin-20.png"];
+const NOTES = ["/hero/note-100.png", "/hero/note-200.png", "/hero/note-500.png"];
+const pick = (list: string[]) => list[Math.floor(Math.random() * list.length)]!;
 
 /** How many coins each action drops, and how far apart. */
 const PLAN: Record<HeroAction, { n: number; gap: number; spread: number }> = {
@@ -105,17 +122,22 @@ export function HeroPhoto({ variant, className = "" }: { variant: "wide" | "phon
         return;
       }
       const plan = override ?? PLAN[kind];
-      const fresh: Drop[] = Array.from({ length: plan.n }, (_, i) => ({
-        id: nextId.current++,
-        dx: (Math.random() * 2 - 1) * plan.spread,
-        delay: i * plan.gap,
-        size: 0.85 + Math.random() * 0.3,
-        spin: Math.random() < 0.5 ? -1 : 1,
-      }));
+      const fresh: Drop[] = Array.from({ length: plan.n }, (_, i) => {
+        const note = Math.random() < 0.22;
+        return {
+          id: nextId.current++,
+          dx: (Math.random() * 2 - 1) * plan.spread,
+          delay: i * plan.gap,
+          size: 0.85 + Math.random() * 0.3,
+          spin: Math.random() < 0.5 ? -1 : 1,
+          src: note ? pick(NOTES) : pick(COINS),
+          note,
+        };
+      });
       setDrops((d) => [...d.slice(-14), ...fresh]);
       if (kind === "success") setGlow((g) => g + 1);
       const ids = new Set(fresh.map((f) => f.id));
-      window.setTimeout(() => setDrops((d) => d.filter((x) => !ids.has(x.id))), 1600 + plan.n * plan.gap * 1000);
+      window.setTimeout(() => setDrops((d) => d.filter((x) => !ids.has(x.id))), 2200 + plan.n * plan.gap * 1000);
     };
     const off = onHeroAction((kind) => drop(kind));
     // The jar keeps "saving" while the page is open: a little burst when the page opens, then one or
@@ -158,21 +180,34 @@ export function HeroPhoto({ variant, className = "" }: { variant: "wide" | "phon
         {v.coins.map((c, i) => (
           <span key={i} className="dp-hero-glint" style={{ left: `${c.x}%`, top: `${c.y}%`, animationDelay: `${i * 1.1}s` }} />
         ))}
-        {/* Coins falling into the jar: a column from above the jar down to its open top. */}
-        <span className="dp-hero-chute" style={{ left: `${v.mouth.x}%`, top: `${v.mouth.y - v.fall}%`, height: `${v.fall}%` }}>
+        {/* Money falling into the jar: from above the mouth down to the coin pile. It is drawn
+            UNDER the jar cut out of the photo, so it drops in through the mouth, shows dimly
+            through the glass and vanishes into the pile, with one jar on screen. */}
+        <span
+          className="dp-money-chute"
+          style={{ left: `${v.mouth.x - v.lip}%`, width: `${v.lip * 2}%`, top: `${v.mouth.y - v.fall}%`, height: `${v.fall + v.pile - v.mouth.y}%` }}
+        >
           {drops.map((d) => (
-            <span key={d.id} className="dp-hero-drop" style={{ left: `calc(var(--coin) * ${d.dx.toFixed(2)} * 0.45)`, animationDelay: `${d.delay}s` }}>
-              <span className="dp-hero-coin" style={{ scale: String(d.size), ["--spin" as string]: d.spin }} />
+            <span
+              key={d.id}
+              className="dp-money-fall"
+              style={{
+                animationDelay: `${d.delay}s`,
+                // starts a little left or right, ends in the middle of the mouth
+                ["--x0" as string]: `${(50 + (d.dx / 3.2) * 55).toFixed(1)}%`,
+              }}
+            >
+              <img
+                src={d.src}
+                alt=""
+                decoding="async"
+                className={d.note ? "dp-money-note" : "dp-money-coin"}
+                style={{ scale: String(d.size), ["--spin" as string]: d.spin }}
+              />
             </span>
           ))}
         </span>
-        {drops.map((d) => (
-          <span key={`p${d.id}`} className="dp-hero-plink" style={{ left: `${v.mouth.x}%`, top: `${v.mouth.y}%`, animationDelay: `${d.delay + 0.82}s` }} />
-        ))}
-        {/* Each coin that lands lights the jar up a little. */}
-        {drops.map((d) => (
-          <span key={`c${d.id}`} className="dp-hero-catch" style={{ left: `${v.jar.x}%`, top: `${v.jar.y}%`, animationDelay: `${d.delay + 0.85}s` }} />
-        ))}
+        <img src={v.front} alt="" decoding="async" className="absolute inset-0 size-full" />
         {glow > 0 && <span key={glow} className="dp-hero-jarglow" style={{ left: `${v.jar.x}%`, top: `${v.jar.y}%` }} />}
         {sparkle > 0 &&
           v.coins.map((c, i) => (

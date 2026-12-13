@@ -1,6 +1,6 @@
 # HANDOFF — Dream Pocket (expense-harmony)
 
-Last updated: 2026-12-13 16:55 IST (Chat K LIVE: 2.8.0 on Vercel + rules v4 published)
+Last updated: 2026-12-13 21:00 IST (2.8.1: WhatsApp-style chat themes + money-jar login animation)
 
 ## State
 - Stack: React + Vite + TanStack Router/Query, Firebase Auth + Firestore (project `expensemanager-36736`, in another Google account, not in this laptop's Chrome), Cloudinary, Vercel (`main` = Production https://dream-pocket.vercel.app, auto-deploys), Capacitor android/ios (bundles `dist`, so native builds run old code).
@@ -14,6 +14,7 @@ Last updated: 2026-12-13 16:55 IST (Chat K LIVE: 2.8.0 on Vercel + rules v4 publ
 - Older notes (Chats A-F): `docs/archive/2026-12-07-handoff-history.md`.
 
 ## Next steps
+00. **2.8.1 (2026-12-13 evening, founder asks):** (1) Login hero = the photo's own jar cut out as a front layer (`public/hero/jar-*.webp`, glass 50 % alpha) over code-drawn Indian coins ₹1-₹20 + ₹100/200/500 note look-alikes (`public/hero/`, made by `scripts/make-hero-money.py`, no RBI text/portrait) falling into the jar: one jar only, never a video. (2) Chat themes = ONE list, no Light/Dark tabs, any theme in any mode (founder: "condition em pettaku"): 14 doodle themes (money doodle `public/chat/doodle.svg` as a tinted CSS mask, `scripts/make-chat-doodle.mjs`) + 9 photo wallpapers (`public/chat/*.webp`, `scripts/make-chat-wallpapers.py`); each theme colours your own expense cards (light shade / dark shade). Old saved `{light,dark}` is read as its light pick. chat-k Chrome 8/8, WebKit theme step pass.
 0. **Chat K LIVE 2026-12-13 ~16:50 IST:** pushed 9418b81 to `main` (Vercel 2.8.0 Ready in 30 s), rules v4 published in the console (Chrome fb2d02dd, Benita Granites; editor: click code, Ctrl+A, Ctrl+V from `Set-Clipboard`, Publish; reload shows the v4 header). Live login page loads. Still to check on a real phone with a real account: group chat, Invitations scanner, chat theme, join by QR. Pushes need the founder's OK typed in chat (auto mode blocked the first push).
 1. **Chat K DONE (2026-12-13), items 21-28 + audit (a)-(c) + App Check monitor.** Chats J/D notes: `docs/archive/2026-12-13-handoff-history.md`.
    - Rules v4 (`firestore.rules`, tests 280/280): group `perms` (`src/lib/group-perms.ts`, admin = `ownerId`), `events` (system messages, server-written only), `joinRequests` (approve new members), `groupReports`, `profiles/{uid}` public get-only. (a) family doc no longer readable by link holders; join page reads only the link (name/photo/approve kept in sync). (b) `users` private; exact-email lookup via server `find-user` (40/day); names via `profiles` + server `member-profiles` backfill. (c) `perMember` keys must be members.
@@ -21,7 +22,7 @@ Last updated: 2026-12-13 16:55 IST (Chat K LIVE: 2.8.0 on Vercel + rules v4 publ
    - UI: `GroupChatExtras.tsx` (event bubbles, Send history sheet, Group permissions, join requests, invite sheet + QR, Exit, Report, Admin badge); "owner" -> "admin". UI test `e2e/emu/chat-k.mts`: Chrome 7/7; Windows WebKit flaky on multi-user emulator runs (see Gotchas).
    - Helpers: notifications switch root cause + varied daily notes + tap opens page + update notices (`api/cron/notify.ts`, `src/lib/appVersion.ts`, `dist/version.json`, `scripts/test-notify.mts` pass); offline messages (`src/lib/net-errors.ts`); 2-second intro back (`LaunchIntro.tsx`).
    - App Check: reCAPTCHA Enterprise key (public site key default in `src/lib/firebase.ts`), Firebase App Check registered, **MONITOR only** (Firestore + Auth "Unenforced", no `APPCHECK_ENFORCE`). Enforce only after the metrics show real users verified.
-   - Late adds (founder, same day): QR scanner = Family page > Invitations > scan icon (`InviteScanner.tsx`, lib `qr-scanner` 1.4.2; camera, or "Choose photo" for a screenshot; takes only the invite code). Chat themes = group chat 3-dots > Chat theme (`ChatThemeSheet.tsx`, `src/lib/chat-themes.ts`; 8 light + 8 dark wallpapers, per device in localStorage `dp-chat-theme`).
+   - Late adds (founder, same day): QR scanner = Family page > Invitations > scan icon (`InviteScanner.tsx`, lib `qr-scanner` 1.4.2; camera, or "Choose photo" for a screenshot; takes only the invite code). Chat themes = group chat 3-dots > Chat theme (`ChatThemeSheet.tsx`, `src/lib/chat-themes.ts`; one list since 2.8.1, per device in localStorage `dp-chat-theme` = theme id).
    - Version 2.8.0 + What's New. 19 languages complete (i18n check 0).
    - Founder wants groups/chats to feel like WhatsApp end to end. Next WhatsApp gaps (Chat L idea): more than one admin (Make/Dismiss admin), admin removes a member, group description, mute group notifications, reply to an expense. The founder opened WhatsApp Web in some Chrome for reference, but it is not in this laptop's confirmed Chrome (fb2d02dd); ask which one before looking (never guess a "Browser N").
    - OPEN audit: (d) Gemini per-user limit; (e) remove `siva@gmail.com` from `verified()`.

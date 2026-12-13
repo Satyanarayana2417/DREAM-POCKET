@@ -24,8 +24,8 @@ import { currentMonthKey, categoryMeta, formatDisplayDate, formatINR, budgetStat
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { errorKind, friendlyError } from "@/lib/net-errors";
-import { chatThemeVars, useChatTheme } from "@/lib/chat-themes";
-import { ChatThemeSheet } from "@/components/ChatThemeSheet";
+import { chatThemeVars, themeById, useChatTheme } from "@/lib/chat-themes";
+import { ChatThemeSheet, ChatWallpaper } from "@/components/ChatThemeSheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
@@ -810,16 +810,10 @@ function FamilyDetailsRoute() {
 
         {/* ===== Conversation ===== */}
         <div ref={scrollRef} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          {/* faint doodle wallpaper */}
-          <div
-            aria-hidden
-            className="pointer-events-none fixed inset-0 opacity-[var(--chat-dots-l)] dark:opacity-[var(--chat-dots-d)] md:left-[248px]"
-            style={{
-              backgroundImage:
-                "radial-gradient(circle at 20px 20px, currentColor 1.4px, transparent 1.6px), radial-gradient(circle at 60px 50px, currentColor 1px, transparent 1.2px)",
-              backgroundSize: "80px 80px",
-            }}
-          />
+          {/* chat wallpaper: the theme's doodle or picture */}
+          <div aria-hidden className="pointer-events-none fixed inset-0 md:left-[248px]">
+            <ChatWallpaper theme={themeById(chatTheme)} />
+          </div>
           <div className="relative mx-auto w-full max-w-[860px] px-3 pb-6 pt-3 md:px-8">
             {historyFrom !== null && (
               <div className="mb-3 flex justify-center">
@@ -911,7 +905,7 @@ function FamilyDetailsRoute() {
                               justAdded === exp.id ? "ring-2 ring-[#0a8a5f] ring-offset-2 ring-offset-[#eef0f4] dark:ring-offset-[#0b0b0d]" : ""
                             } ${
                               mine
-                                ? `bg-[#e4effd] dark:bg-[#1e3352] ${firstOfRun ? "rounded-[18px] rounded-tr-[4px]" : "rounded-[18px]"}`
+                                ? `bg-[var(--chat-mine-l)] dark:bg-[var(--chat-mine-d)] ${firstOfRun ? "rounded-[18px] rounded-tr-[4px]" : "rounded-[18px]"}`
                                 : `bg-white dark:bg-[#1c1c1e] ${firstOfRun ? "rounded-[18px] rounded-tl-[4px]" : "rounded-[18px]"}`
                             }`}
                           >
@@ -972,7 +966,7 @@ function FamilyDetailsRoute() {
                     {lastExpOfDay.get(exp.date) === exp.id && (
                       <div className="mx-auto mt-3 flex max-w-[420px] items-center gap-2.5 px-6 text-[11.5px] text-muted-foreground">
                         <span aria-hidden className="h-px flex-1 border-t border-dashed border-black/[0.12] dark:border-white/15" />
-                        <span className="num shrink-0">
+                        <span className="num shrink-0 rounded-full bg-white/75 px-2.5 py-0.5 backdrop-blur-sm dark:bg-black/45">
                           {t("Day total")} <span className="font-semibold text-[#1d1d1f] dark:text-white/90">{formatINR(dayTotal.get(exp.date) ?? 0)}</span>
                           <span className="mx-1.5 opacity-50">·</span>
                           {isFiltered ? t("Shown so far") : t("{month} total so far", { month: monthShort })}{" "}

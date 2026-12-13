@@ -83,7 +83,7 @@ for (const engine of engines) {
     // The app's own theme setting wins over the system one, so dark runs set it directly.
     if (dark) await ctx.addInitScript(() => {
       localStorage.setItem("expense-harmony-theme", "dark");
-      localStorage.setItem("dp-chat-theme", JSON.stringify({ light: "mint", dark: "navy" }));
+      localStorage.setItem("dp-chat-theme", "grape");
     });
     const page = await ctx.newPage();
     await wireApi(page);
@@ -180,22 +180,26 @@ for (const engine of engines) {
     await a.page.getByText("Bala left").waitFor({ timeout: 40000 });
   });
 
-  await check(`${tag}: chat theme: a light and a dark wallpaper, kept after reload`, async () => {
+  await check(`${tag}: chat theme: one list (doodle + photo), kept after reload`, async () => {
     const bg = () => a.page.evaluate(() => getComputedStyle(document.querySelector("header")!.parentElement!).backgroundColor);
     await a.page.goto(`${APP}/family-budget/G`);
     await a.page.getByRole("button", { name: "More options" }).click();
     await a.page.getByRole("menuitem", { name: "Chat theme" }).click();
-    await a.page.getByRole("tab", { name: "Light mode" }).click();
-    await a.page.getByRole("radio", { name: "Mint" }).click();
-    await a.page.getByRole("tab", { name: "Dark mode" }).click();
-    await a.page.getByRole("radio", { name: "Navy" }).click();
+    must((await a.page.getByRole("tab").count()) === 0, "no Light/Dark tabs");
+    await a.page.getByRole("radio", { name: "Sunset" }).click();
     await shot(a.page, "11a-theme-sheet");
     await a.page.keyboard.press("Escape");
     await a.page.waitForTimeout(500);
-    must((await bg()) === "rgb(226, 243, 234)", `light wallpaper ${await bg()}`);
+    await shot(a.page, "11c-theme-sunset");
+    await a.page.getByRole("button", { name: "More options" }).click();
+    await a.page.getByRole("menuitem", { name: "Chat theme" }).click();
+    await a.page.getByRole("radio", { name: "Mint", exact: true }).click();
+    await a.page.keyboard.press("Escape");
+    await a.page.waitForTimeout(500);
+    must((await bg()) === "rgb(220, 239, 228)", `light wallpaper ${await bg()}`);
     await a.page.reload();
     await a.page.getByText("Chitra joined using this group's QR code").waitFor({ timeout: 40000 });
-    must((await bg()) === "rgb(226, 243, 234)", `after reload ${await bg()}`);
+    must((await bg()) === "rgb(220, 239, 228)", `after reload ${await bg()}`);
     await shot(a.page, "11b-theme-mint");
   });
 

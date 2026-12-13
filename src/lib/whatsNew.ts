@@ -18,6 +18,14 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "2.8.1",
+    date: "2026-12-13",
+    items: [
+      tk("New chat themes: money doodles and photo wallpapers, and any theme works in light or dark mode"),
+      tk("A fresh login screen: coins and rupee notes drop into the money jar"),
+    ],
+  },
+  {
     version: "2.8.0",
     date: "2026-12-13",
     items: [

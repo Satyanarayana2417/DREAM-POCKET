@@ -1796,53 +1796,20 @@ body { letter-spacing: -0.011em; }
   .dp-hero-glint, .dp-hero-speck { display: none; }
 }
 
-/* Login hero reactions (auth/heroEvents.ts): coins drop into the jar on every tap/submit,
-   a coin shower + jar glow on success, sparkles while typing. */
-.dp-hero-chute { position: absolute; width: 0; pointer-events: none; }
-.dp-hero-drop {
-  position: absolute; top: 0; translate: -50% -50%;
-  opacity: 0;
-  animation: dp-drop 0.95s cubic-bezier(0.5, 0, 0.9, 0.55) both;
-}
-.dp-hero-coin {
-  display: block; width: var(--coin); height: var(--coin); border-radius: 9999px;
-  background: radial-gradient(circle at 35% 30%, #fff8d2 0 7%, #ffd96a 22%, #e9a51b 62%, #a96a07 100%);
-  box-shadow: inset 0 0 0 calc(var(--coin) * 0.07) rgb(255 231 140 / 0.85), inset 0 calc(var(--coin) * -0.08) calc(var(--coin) * 0.12) rgb(120 70 0 / 0.5), 0 0 calc(var(--coin) * 0.4) rgb(255 210 120 / 0.75);
-  animation: dp-coin-flip 0.55s linear infinite;
-}
-.dp-hero-plink {
-  position: absolute; translate: -50% -50%; width: calc(var(--coin) * 2.2); aspect-ratio: 1; border-radius: 9999px;
-  border: 2px solid rgb(255 236 170 / 0.95); box-shadow: 0 0 12px rgb(255 220 140 / 0.8);
-  opacity: 0; pointer-events: none;
-  animation: dp-plink 0.55s ease-out both;
-}
+/* Login hero reactions (auth/heroEvents.ts): jar glow on success and sparkles while typing
+   (the falling coins and notes are the .dp-money-* rules). */
 .dp-hero-jarglow {
   position: absolute; translate: -50% -50%; width: 16%; aspect-ratio: 1; border-radius: 9999px; pointer-events: none;
   background: radial-gradient(circle, rgb(255 236 170 / 0.85) 0%, rgb(255 205 110 / 0.4) 38%, rgb(255 205 110 / 0) 70%);
   mix-blend-mode: screen; opacity: 0;
   animation: dp-jarglow 1.5s ease-out 0.45s both;
 }
-.dp-hero-catch {
-  position: absolute; translate: -50% -50%; width: 11%; aspect-ratio: 1; border-radius: 9999px; pointer-events: none;
-  background: radial-gradient(circle, rgb(255 236 170 / 0.7) 0%, rgb(255 205 110 / 0.3) 40%, rgb(255 205 110 / 0) 70%);
-  mix-blend-mode: screen; opacity: 0;
-  animation: dp-jarglow 0.9s ease-out both;
-}
 .dp-hero-glint-once { animation: dp-glint-once 0.9s ease-out both; }
-@keyframes dp-drop {
-  0% { top: 0%; opacity: 0; scale: 0.9; }
-  12% { opacity: 1; }
-  86% { top: 100%; opacity: 1; scale: 1; }
-  100% { top: 112%; opacity: 0; scale: 0.6; }
-}
-@keyframes dp-coin-flip { from { transform: perspective(240px) rotateY(0deg); } to { transform: perspective(240px) rotateY(calc(var(--spin, 1) * 360deg)); } }
-@keyframes dp-plink { 0% { opacity: 0; scale: 0.2; } 15% { opacity: 1; } 100% { opacity: 0; scale: 1.6; } }
 @keyframes dp-jarglow { 0% { opacity: 0; scale: 0.6; } 35% { opacity: 1; scale: 1.1; } 100% { opacity: 0; scale: 1.35; } }
 @keyframes dp-glint-once { 0% { opacity: 0; scale: 0.3; rotate: 0deg; } 45% { opacity: 1; scale: 1.25; rotate: 45deg; } 100% { opacity: 0; scale: 0.4; rotate: 90deg; } }
 @media (prefers-reduced-motion: reduce) {
   /* Reduced motion: only a slow coin into the jar now and then (HeroPhoto), no flashes. */
-  .dp-hero-plink, .dp-hero-catch, .dp-hero-jarglow, .dp-hero-glint-once { display: none; }
-  .dp-hero-coin { animation: none; }
+  .dp-hero-jarglow, .dp-hero-glint-once { display: none; }
 }
 
 /* Invite QR scanner: the green line sweeping the viewfinder (InviteScanner.tsx). */
@@ -1853,3 +1820,43 @@ body { letter-spacing: -0.011em; }
 }
 .qr-scan-line { animation: qr-scan-sweep 1.8s ease-in-out infinite alternate; }
 @media (prefers-reduced-motion: reduce) { .qr-scan-line { animation: none; } }
+
+/* Login hero: real-looking coins and notes falling into the jar (HeroPhoto.tsx). The chute runs
+   from above the jar's mouth to the top of the coin pile; the jar cut out of the photo is drawn
+   over it, so the money goes in behind the glass. */
+.dp-money-chute { position: absolute; pointer-events: none; }
+.dp-money-fall {
+  position: absolute; left: var(--x0, 50%); top: 0; translate: -50% -50%;
+  opacity: 0;
+  animation: dp-money-fall 1.35s cubic-bezier(0.42, 0, 0.88, 0.6) both;
+}
+@keyframes dp-money-fall {
+  0% { left: var(--x0, 50%); top: 0%; opacity: 0; }
+  10% { opacity: 1; }
+  62% { left: 50%; }
+  90% { opacity: 1; }
+  100% { left: 50%; top: 100%; opacity: 0; }
+}
+.dp-money-coin {
+  display: block; width: var(--coin); height: var(--coin); max-width: none;
+  filter: drop-shadow(0 2px 3px rgb(60 30 0 / 0.45));
+  animation: dp-money-flip 0.42s ease-in-out infinite alternate;
+}
+/* A tumbling coin that keeps showing its face (a full spin shows a thin edge half the time). */
+@keyframes dp-money-flip {
+  0% { transform: perspective(300px) rotateY(-50deg) rotateX(20deg) rotateZ(calc(var(--spin, 1) * -12deg)); }
+  100% { transform: perspective(300px) rotateY(50deg) rotateX(-15deg) rotateZ(calc(var(--spin, 1) * 18deg)); }
+}
+.dp-money-note {
+  display: block; width: calc(var(--coin) * 2); height: auto; max-width: none;
+  filter: drop-shadow(0 3px 4px rgb(40 30 10 / 0.4));
+  transform-origin: 50% 20%;
+  animation: dp-money-flutter 0.9s ease-in-out infinite alternate;
+}
+@keyframes dp-money-flutter {
+  0% { transform: perspective(400px) rotateZ(calc(var(--spin, 1) * -20deg)) rotateX(18deg) translateX(-12%); }
+  100% { transform: perspective(400px) rotateZ(calc(var(--spin, 1) * 16deg)) rotateX(-12deg) translateX(12%) scale(0.92); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dp-money-coin, .dp-money-note { animation: none; }
+}
