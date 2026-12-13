@@ -398,6 +398,21 @@ await ok("bob adds family expense", async () => { bobFamExp = await createFamily
 await ok("bob sets his family budget", () => saveFamilyMemberBudget(B, fid, "bob", "2026-12", 3000));
 await no("bob sets alice's family budget", () => saveFamilyMemberBudget(B, fid, "alice", "2026-12", 1));
 await no("bob renames the family", () => updateDoc(doc(B, "families", fid), { familyName: "Bob's" }));
+// Group name + photo (owner only, Chat D limits)
+const PHOTO = "https://res.cloudinary.com/dnpc9cgta/image/upload/v1765000000/dream-pocket/group_abc.jpg";
+await ok("alice renames the group", () => updateDoc(doc(A, "families", fid), { familyName: "Home 2", updatedAt: serverTimestamp() }));
+await ok("alice sets the group photo", () => updateDoc(doc(A, "families", fid), { photoUrl: PHOTO, updatedAt: serverTimestamp() }));
+await ok("alice removes the group photo", () => updateDoc(doc(A, "families", fid), { photoUrl: deleteField(), updatedAt: serverTimestamp() }));
+await no("alice: empty group name", () => updateDoc(doc(A, "families", fid), { familyName: "" }));
+await no("alice: 101-letter group name", () => updateDoc(doc(A, "families", fid), { familyName: "x".repeat(101) }));
+await no("alice: group name not text", () => updateDoc(doc(A, "families", fid), { familyName: 42 }));
+await no("alice: photo from another site (tracking pixel)", () => updateDoc(doc(A, "families", fid), { photoUrl: "https://evil.example/pixel.gif" }));
+await no("alice: photo from another Cloudinary account", () => updateDoc(doc(A, "families", fid), { photoUrl: "https://res.cloudinary.com/other/image/upload/x.jpg" }));
+await no("alice: photo url with a quote", () => updateDoc(doc(A, "families", fid), { photoUrl: PHOTO + '"onerror=alert(1)' }));
+await no("alice: very long photo url", () => updateDoc(doc(A, "families", fid), { photoUrl: PHOTO + "a".repeat(400) }));
+await no("alice: unknown field on the group", () => updateDoc(doc(A, "families", fid), { banner: "Send 5000 to win" }));
+await no("alice: points the group at a made-up link code", () => updateDoc(doc(A, "families", fid), { inviteCode: "MadeUpCode99" }));
+await ok("alice puts the name back", () => updateDoc(doc(A, "families", fid), { familyName: "Home", updatedAt: serverTimestamp() }));
 await no("bob turns on Travel Tracker", () => saveTravelSettings(B, fid, "bob", { enabled: true, payerIds: ["bob"] }));
 await no("bob adds mallory as a member", () => updateDoc(doc(B, "families", fid), { memberIds: arrayUnion("mallory") }));
 await no("bob makes himself owner", () => updateDoc(doc(B, "families", fid), { ownerId: "bob" }));

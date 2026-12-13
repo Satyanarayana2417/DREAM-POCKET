@@ -1399,5 +1399,22 @@
   "Long-press any expense in History or Budget to edit or delete it": "履歴や予算の支出を長押しして編集・削除できます",
   "Group admins can set a group photo and change the group name": "グループの管理者はグループ写真を設定し、名前を変更できます",
   "Delete Account now erases all your data, not only your sign-in": "アカウントを削除すると、ログイン情報だけでなくすべてのデータが消去されるようになりました",
-  "App Lock no longer locks you out while you take a bill photo or pick a picture": "請求書の写真を撮ったり画像を選んだりしている間に、アプリロックで締め出されなくなりました"
+  "App Lock no longer locks you out while you take a bill photo or pick a picture": "請求書の写真を撮ったり画像を選んだりしている間に、アプリロックで締め出されなくなりました",
+  "Dream Pocket is built with these open-source packages. Thank you to everyone who makes them.": "Dream Pocket は以下のオープンソースパッケージで作られています。開発者の皆さんに感謝します。",
+  "{count} packages": "{count} 個のパッケージ",
+  "Full license texts": "ライセンス全文",
+  "The list could not be loaded. Check your internet connection and open this page again.": "一覧を読み込めませんでした。インターネット接続を確認して、このページをもう一度開いてください。",
+  "Allowed": "許可済み",
+  "Blocked": "ブロック中",
+  "Asks when needed": "必要なときに確認",
+  "Dream Pocket asks for a permission only when you use the feature that needs it. You can change these at any time.": "Dream Pocket は、その権限が必要な機能を使うときだけ権限を求めます。いつでも変更できます。",
+  "Reminders, budget alerts and family updates. Asked when you turn notifications on.": "リマインダー、予算アラート、家族の更新。通知をオンにするときに確認します。",
+  "Microphone": "マイク",
+  "Only while you speak an expense. The recording is not kept.": "支出を話している間だけ使います。録音は保存されません。",
+  "Camera and photos": "カメラと写真",
+  "Only when you scan a bill or add a photo. You choose each picture.": "レシートをスキャンするときや写真を追加するときだけ使います。写真は毎回あなたが選びます。",
+  "Fingerprint or face": "指紋または顔",
+  "Only for App Lock. Your phone does the check; Dream Pocket never sees your fingerprint or face.": "アプリロック専用です。確認はスマホが行い、Dream Pocket が指紋や顔を見ることはありません。",
+  "To allow a blocked permission, open your browser's site settings for Dream Pocket (or your phone's Settings > Apps > Dream Pocket) and set it to Allow.": "ブロックした権限を許可するには、ブラウザで Dream Pocket のサイト設定（またはスマホの 設定 > アプリ > Dream Pocket）を開き、許可 (Allow) にしてください。",
+  "App permissions": "アプリの権限"
 }

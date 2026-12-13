@@ -176,14 +176,25 @@ service cloud.firestore {
         && a.memberIds.toSet().hasAll(a.travel.get('payerIds', []));
     }
 
-    // Owner: rename, invite, links, Travel Tracker. Cannot hand the group away or add people
-    // without their consent (people join by accepting or by link).
-    function ownerEdit() {
+    // Group photo: only an image uploaded to the app's own Cloudinary account (no tracking pixels
+    // or other sites shown to every member).
+    function photoOk(u) {
+      return u is string && u.size() <= 400
+        && u.matches('https://res[.]cloudinary[.]com/dnpc9cgta/image/upload/[A-Za-z0-9_./,:%=-]+');
+    }
+
+    // Owner: rename, photo, invite, links, Travel Tracker. Cannot hand the group away or add people
+    // without their consent (people join by accepting or by link), and touches only these fields.
+    function ownerEdit(fid) {
       let b = resource.data;
       let a = request.resource.data;
       return b.ownerId == request.auth.uid
         && a.ownerId == b.ownerId
+        && changed().hasOnly(['familyName', 'photoUrl', 'memberIds', 'pendingMemberIds', 'inviteCode', 'travel', 'updatedAt'])
         && a.memberIds.toSet().difference(b.memberIds.toSet()).size() == 0
+        && (!('familyName' in changed()) || (a.familyName is string && a.familyName.size() > 0 && a.familyName.size() <= 100))
+        && (!('photoUrl' in changed()) || !('photoUrl' in a) || photoOk(a.photoUrl))
+        && (!('inviteCode' in changed()) || linkOpen(a, fid))
         && (!('travel' in changed()) || travelOk(a));
     }
 
@@ -276,7 +287,7 @@ service cloud.firestore {
         || linkOpen(resource.data, familyId));
       allow list: if verified() && request.auth.uid in resource.data.memberIds;
       allow create: if verified() && newFamilyOk();
-      allow update: if verified() && (ownerEdit() || memberEdit(familyId) || selfJoin(familyId) || selfDecline());
+      allow update: if verified() && (ownerEdit(familyId) || memberEdit(familyId) || selfJoin(familyId) || selfDecline());
       allow delete: if verified() && resource.data.ownerId == request.auth.uid;
 
       match /members/{memberId} {

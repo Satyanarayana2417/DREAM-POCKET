@@ -47,6 +47,7 @@ import { HelpSettings } from "@/components/settings/HelpSettings";
 import { ContactSupport, ReportProblem, SendFeedback } from "@/components/settings/HelpForms";
 import { AboutSettings } from "@/components/settings/AboutSettings";
 import { OpenSourceLicenses } from "@/components/settings/AboutSubpages";
+import { AppPermissions } from "@/components/settings/AppPermissions";
 
 type SettingsSearch = {
   view?: string;
@@ -68,6 +69,7 @@ function getTitle(view?: string, subview?: string): string {
     const titles: Record<string, string> = {
       'change-password': tk("Change Password"),
       'data': tk("Data & Privacy"),
+      'permissions': tk("App permissions"),
       'faq': tk("FAQ"),
       'how-to-use': tk("How to Use"),
       'contact': tk("Contact Support"),
@@ -419,6 +421,7 @@ function SettingsRoute() {
     }
     if (view === 'privacy') {
       if (subview === 'data') return <div className="px-4 md:px-0 md:max-w-[680px]"><DataPrivacy /></div>;
+      if (subview === 'permissions') return <div className="px-4 md:px-0 md:max-w-[680px]"><AppPermissions /></div>;
       return <div className="px-4 md:px-0 md:max-w-[680px]"><PrivacySettings /></div>;
     }
     if (view === 'help') {

@@ -23,7 +23,7 @@ import {
   type FieldValue,
 } from "firebase/firestore";
 
-import { firebaseAuth, firebaseDb } from "./firebase";
+import { firebaseAuth, firebaseDb, appCheckHeaders } from "./firebase";
 import { t } from "./i18n";
 import type { Budget, Income, Expense, Family, FamilyMember, FamilyBudget, FamilyExpense, FamilyInvitation } from "./expense-utils";
 import { applyPayment, type TravelSettings, type TravelWeekDoc, type TravelPayment, type TravelExpense } from "./travel";
@@ -303,7 +303,7 @@ export async function sendFamilyPush(
     if (!token) return;
     await fetch("/api/family-push", {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...(await appCheckHeaders()) },
       body: JSON.stringify(body),
       keepalive: true,
     });
@@ -321,7 +321,7 @@ export async function deleteFamily(familyId: string) {
   if (!token) throw new Error("signed out");
   const res = await fetch("/api/family-push", {
     method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+    headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...(await appCheckHeaders()) },
     body: JSON.stringify({ type: "delete-family", familyId }),
   });
   if (!res.ok) throw new Error(`delete failed ${res.status}`);
@@ -338,7 +338,7 @@ export async function deleteMyAccount(): Promise<{ authDeleted: boolean }> {
   if (!token) throw new Error("signed out");
   const res = await fetch("/api/family-push", {
     method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+    headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...(await appCheckHeaders()) },
     body: JSON.stringify({ type: "delete-account", confirm: "DELETE" }),
   });
   if (!res.ok) throw new Error(`delete failed ${res.status}`);

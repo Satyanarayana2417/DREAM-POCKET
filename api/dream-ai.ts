@@ -93,6 +93,50 @@ async function verifyIdToken(token: string): Promise<string | null> {
   }
 }
 
+/* ---------------------------------------------------------------- App Check */
+// Firebase App Check token from the web app (header X-Firebase-AppCheck, reCAPTCHA Enterprise).
+// MONITOR mode: each call logs appcheck=ok|missing|bad. Set APPCHECK_ENFORCE=1 on Vercel to refuse
+// calls without a valid token, only after the logs show almost every real call is "ok" (old app
+// versions and the Capacitor shells send none) and billing is on (free reCAPTCHA stops at 10k/month).
+const PROJECT_NUMBER = "1060457615492";
+const WEB_APP_ID = "1:1060457615492:web:2f171aa91a3e86a23c32d1";
+let appCheckKeys: { at: number; keys: Json[] } | null = null;
+
+async function appCheckState(token: string): Promise<"ok" | "missing" | "bad"> {
+  if (!token) return "missing";
+  const parts = token.split(".");
+  if (parts.length !== 3) return "bad";
+  try {
+    const header = JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[0]!))) as Json;
+    const p = JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[1]!))) as Json;
+    const now = Math.floor(Date.now() / 1000);
+    if (header.alg !== "RS256" || header.typ !== "JWT") return "bad";
+    if (p.iss !== `https://firebaseappcheck.googleapis.com/${PROJECT_NUMBER}`) return "bad";
+    if (!Array.isArray(p.aud) || !p.aud.includes(`projects/${PROJECT_NUMBER}`)) return "bad";
+    if (p.sub !== WEB_APP_ID || typeof p.exp !== "number" || p.exp < now) return "bad";
+    if (!appCheckKeys || Date.now() - appCheckKeys.at > 6 * 3600 * 1000) {
+      const res = await fetch("https://firebaseappcheck.googleapis.com/v1/jwks");
+      if (!res.ok) return "bad";
+      appCheckKeys = { at: Date.now(), keys: ((await res.json()) as { keys: Json[] }).keys };
+    }
+    const jwk = appCheckKeys.keys.find((k) => k.kid === header.kid);
+    if (!jwk) return "bad";
+    const key = await crypto.subtle.importKey("jwk", jwk as JsonWebKey, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64urlToBytes(parts[2]!), new TextEncoder().encode(`${parts[0]}.${parts[1]}`));
+    return ok ? "ok" : "bad";
+  } catch {
+    return "bad";
+  }
+}
+
+/** Logs the App Check result; returns a 401 only when APPCHECK_ENFORCE=1 and the token is not ok. */
+async function appCheckGate(request: Request, where: string): Promise<Response | null> {
+  const state = await appCheckState(request.headers.get("x-firebase-appcheck") ?? "");
+  console.log(`appcheck=${state} ${where}`);
+  if (state !== "ok" && process.env.APPCHECK_ENFORCE === "1") return json({ error: "Please update the app and try again." }, 401);
+  return null;
+}
+
 /* ------------------------------------------------------ Firestore (REST) */
 
 function decodeValue(v: Json): unknown {
@@ -117,8 +161,12 @@ function decodeFields(fields: Json): Json {
 
 class FirestoreDenied extends Error {}
 
+/** The caller's own ID token (rules apply) and App Check token (sent on, so Firestore App Check
+ * enforcement can be switched on later without breaking Dream AI). */
+type Cred = { id: string; appCheck: string };
+
 async function runQuery(
-  token: string,
+  token: Cred,
   parent: string,
   collectionId: string,
   where?: { field: string; op: string; value: Json },
@@ -131,7 +179,11 @@ async function runQuery(
   }
   const res = await fetch(`${FIRESTORE}${parent}:runQuery`, {
     method: "POST",
-    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    headers: {
+      authorization: `Bearer ${token.id}`,
+      "content-type": "application/json",
+      ...(token.appCheck ? { "x-firebase-appcheck": token.appCheck } : {}),
+    },
     body: JSON.stringify({ structuredQuery }),
   });
   if (res.status === 401 || res.status === 403) throw new FirestoreDenied("denied");
@@ -247,7 +299,7 @@ export function monthsAsked(question: string, monthKey: string): string[] {
   return out.slice(0, 3);
 }
 
-async function buildFacts(token: string, uid: string, today: string, question = "", earlier: string[] = []) {
+async function buildFacts(token: Cred, uid: string, today: string, question = "", earlier: string[] = []) {
   const monthKey = today.slice(0, 7);
   const uidValue = { stringValue: uid };
   const [expRows, budgetRows, incomeRows, familyRows] = await Promise.all([
@@ -698,6 +750,8 @@ export async function POST(request: Request): Promise<Response> {
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
   const uid = token ? await verifyIdToken(token) : null;
   if (!uid) return json({ error: "Please sign in again." }, 401);
+  const gate = await appCheckGate(request, "dream-ai");
+  if (gate) return gate;
 
   let body: Json;
   try {
@@ -717,7 +771,7 @@ export async function POST(request: Request): Promise<Response> {
 
   let built: Awaited<ReturnType<typeof buildFacts>>;
   try {
-    built = await buildFacts(token, uid, today, question, history.filter((h) => h.role === "user").map((h) => h.text));
+    built = await buildFacts({ id: token, appCheck: request.headers.get("x-firebase-appcheck") ?? "" }, uid, today, question, history.filter((h) => h.role === "user").map((h) => h.text));
   } catch (err) {
     if (err instanceof FirestoreDenied) return json({ error: "Please verify your email and sign in again." }, 403);
     return json({ error: "Could not read your data right now. Try again." }, 502);

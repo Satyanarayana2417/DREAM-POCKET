@@ -1399,5 +1399,22 @@
   "Long-press any expense in History or Budget to edit or delete it": "Удерживайте любой расход в истории или бюджете, чтобы изменить или удалить его",
   "Group admins can set a group photo and change the group name": "Администратор группы может поставить фото и изменить название группы",
   "Delete Account now erases all your data, not only your sign-in": "Удаление аккаунта теперь стирает все ваши данные, а не только вход",
-  "App Lock no longer locks you out while you take a bill photo or pick a picture": "Блокировка приложения больше не запирает вас, пока вы фотографируете чек или выбираете картинку"
+  "App Lock no longer locks you out while you take a bill photo or pick a picture": "Блокировка приложения больше не запирает вас, пока вы фотографируете чек или выбираете картинку",
+  "Dream Pocket is built with these open-source packages. Thank you to everyone who makes them.": "Dream Pocket создан с помощью этих пакетов с открытым исходным кодом. Спасибо всем, кто их создаёт.",
+  "{count} packages": "Пакетов: {count}",
+  "Full license texts": "Полные тексты лицензий",
+  "The list could not be loaded. Check your internet connection and open this page again.": "Не удалось загрузить список. Проверьте подключение к интернету и откройте эту страницу снова.",
+  "Allowed": "Разрешено",
+  "Blocked": "Заблокировано",
+  "Asks when needed": "Спросит, когда нужно",
+  "Dream Pocket asks for a permission only when you use the feature that needs it. You can change these at any time.": "Dream Pocket запрашивает разрешение только тогда, когда вы пользуетесь функцией, которой оно нужно. Вы можете изменить их в любое время.",
+  "Reminders, budget alerts and family updates. Asked when you turn notifications on.": "Напоминания, оповещения о бюджете и новости семьи. Запрашивается, когда вы включаете уведомления.",
+  "Microphone": "Микрофон",
+  "Only while you speak an expense. The recording is not kept.": "Только пока вы произносите расход. Запись не сохраняется.",
+  "Camera and photos": "Камера и фото",
+  "Only when you scan a bill or add a photo. You choose each picture.": "Только когда вы сканируете чек или добавляете фото. Каждый снимок вы выбираете сами.",
+  "Fingerprint or face": "Отпечаток пальца или лицо",
+  "Only for App Lock. Your phone does the check; Dream Pocket never sees your fingerprint or face.": "Только для блокировки приложения. Проверку выполняет ваш телефон; Dream Pocket никогда не видит ваш отпечаток или лицо.",
+  "To allow a blocked permission, open your browser's site settings for Dream Pocket (or your phone's Settings > Apps > Dream Pocket) and set it to Allow.": "Чтобы разрешить заблокированное, откройте настройки сайта Dream Pocket в браузере (или на телефоне: Настройки > Приложения > Dream Pocket) и выберите Разрешить (Allow).",
+  "App permissions": "Разрешения приложения"
 }

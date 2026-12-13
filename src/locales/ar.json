@@ -1399,5 +1399,22 @@
   "Long-press any expense in History or Budget to edit or delete it": "اضغط مطولًا على أي مصروف في السجل أو الميزانية لتعديله أو حذفه",
   "Group admins can set a group photo and change the group name": "يمكن لمشرف المجموعة وضع صورة للمجموعة وتغيير اسمها",
   "Delete Account now erases all your data, not only your sign-in": "حذف الحساب يمسح الآن كل بياناتك، وليس تسجيل الدخول فقط",
-  "App Lock no longer locks you out while you take a bill photo or pick a picture": "لم يعد قفل التطبيق يقفل عليك أثناء تصوير فاتورة أو اختيار صورة"
+  "App Lock no longer locks you out while you take a bill photo or pick a picture": "لم يعد قفل التطبيق يقفل عليك أثناء تصوير فاتورة أو اختيار صورة",
+  "Dream Pocket is built with these open-source packages. Thank you to everyone who makes them.": "تم بناء Dream Pocket بهذه الحزم مفتوحة المصدر. شكرًا لكل من يصنعها.",
+  "{count} packages": "{count} حزمة",
+  "Full license texts": "نصوص التراخيص كاملة",
+  "The list could not be loaded. Check your internet connection and open this page again.": "تعذّر تحميل القائمة. تحقّق من اتصالك بالإنترنت وافتح هذه الصفحة مرة أخرى.",
+  "Allowed": "مسموح",
+  "Blocked": "محظور",
+  "Asks when needed": "يسأل عند الحاجة",
+  "Dream Pocket asks for a permission only when you use the feature that needs it. You can change these at any time.": "لا يطلب Dream Pocket أي إذن إلا عندما تستخدم الميزة التي تحتاج إليه. يمكنك تغيير هذه الأذونات في أي وقت.",
+  "Reminders, budget alerts and family updates. Asked when you turn notifications on.": "التذكيرات وتنبيهات الميزانية وتحديثات العائلة. يُطلب عند تشغيل الإشعارات.",
+  "Microphone": "الميكروفون",
+  "Only while you speak an expense. The recording is not kept.": "فقط أثناء نطقك لمصروف. لا يتم الاحتفاظ بالتسجيل.",
+  "Camera and photos": "الكاميرا والصور",
+  "Only when you scan a bill or add a photo. You choose each picture.": "فقط عند مسح فاتورة أو إضافة صورة. أنت تختار كل صورة بنفسك.",
+  "Fingerprint or face": "البصمة أو الوجه",
+  "Only for App Lock. Your phone does the check; Dream Pocket never sees your fingerprint or face.": "لقفل التطبيق فقط. هاتفك هو من يتحقق؛ لا يرى Dream Pocket بصمتك أو وجهك أبدًا.",
+  "To allow a blocked permission, open your browser's site settings for Dream Pocket (or your phone's Settings > Apps > Dream Pocket) and set it to Allow.": "للسماح بإذن محظور، افتح إعدادات الموقع لـ Dream Pocket في متصفحك (أو في هاتفك: الإعدادات > التطبيقات > Dream Pocket) واضبطه على السماح (Allow).",
+  "App permissions": "أذونات التطبيق"
 }

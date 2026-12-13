@@ -9,7 +9,7 @@ import {
   serverTimestamp,
 } from "firebase/firestore";
 
-import { firebaseAuth, firebaseDb } from "./firebase";
+import { firebaseAuth, firebaseDb, appCheckHeaders } from "./firebase";
 import { todayISO } from "./expense-utils";
 import { getLanguage, t } from "./i18n";
 
@@ -105,7 +105,7 @@ export async function askDreamAI(
   try {
     res = await fetch("/api/dream-ai", {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...(await appCheckHeaders()) },
       body: JSON.stringify({
         question,
         today: todayISO(),

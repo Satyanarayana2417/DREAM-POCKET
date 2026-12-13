@@ -3,9 +3,10 @@
  * is not machine-translated). Written from what the code really does (2026-12-08):
  * Firebase Auth + Firestore + Cloud Messaging, Cloudinary uploads, Gemini via api/voice-expense.ts
  * and api/dream-ai.ts, Vercel hosting, localStorage drafts. Owner and place given by the founder
- * on 2026-12-08.
+ * on 2026-12-08. 2026-12-09 (Chat D): permissions, App Check / reCAPTCHA, deleting without the app,
+ * grievance contact.
  */
-export const LEGAL_UPDATED = "8 December 2026";
+export const LEGAL_UPDATED = "9 December 2026";
 /** The address the app's Contact Support button already uses (src/components/settings/HelpForms.tsx). */
 export const SUPPORT_EMAIL = "snsnarayanac@gmail.com";
 export const OWNER = "Chodisetti Siva Naga Satyanarayana";
@@ -42,6 +43,7 @@ export const PRIVACY: LegalSection[] = [
       "App Lock: if you turn on fingerprint or face lock, a setting and a device credential ID are saved. Your fingerprint or face never leaves your device; your phone does the check.",
       "Settings such as your language and theme.",
       "Our hosting provider receives standard request data, such as your IP address and browser type, to deliver the app and protect it from abuse.",
+      "App protection: the web app uses Firebase App Check with Google reCAPTCHA, which looks at signals from your browser and device to tell real app use from bots. Google's Privacy Policy and Terms of Service apply to reCAPTCHA.",
     ],
     after: ["We do not use advertising trackers or third-party analytics."],
   },
@@ -54,6 +56,18 @@ export const PRIVACY: LegalSection[] = [
       "The app's own files, cached by the service worker so the app opens fast and works offline.",
     ],
     after: ["Logging out or clearing this site's data in your browser removes these."],
+  },
+  {
+    id: "permissions",
+    title: "Permissions the app asks for",
+    paras: ["Dream Pocket asks for a permission only when you use the feature that needs it, and works without it. You can see and change them in Settings > Privacy > Data & Privacy > App permissions, or in your phone's or browser's settings."],
+    bullets: [
+      "Notifications: to send the reminders, budget alerts and family updates you turn on.",
+      "Microphone: only while you speak an expense. The recording is not kept.",
+      "Camera and photos: only when you scan a bill or add a receipt, profile, group or payment photo. You choose each picture; the app cannot see your other photos.",
+      "Fingerprint or face: only for App Lock. Your phone does the check and tells the app only whether it passed.",
+    ],
+    after: ["Dream Pocket does not ask for your location, contacts, SMS or call log."],
   },
   {
     id: "ai",
@@ -74,6 +88,7 @@ export const PRIVACY: LegalSection[] = [
       "Cloudinary: images you upload (receipts, profile photos, payment screenshots).",
       "Google Gemini API: voice, receipt photos and Dream AI questions, processed to give an answer.",
       "Vercel: hosts the app and runs our server functions (voice entry, Dream AI, notifications).",
+      "Google reCAPTCHA (through Firebase App Check): checks that requests come from the real app.",
     ],
     after: ["These providers may process data on servers outside your country, under their own terms and security."],
   },
@@ -104,6 +119,7 @@ export const PRIVACY: LegalSection[] = [
       "You can edit or delete any expense, budget or income at any time, and delete a family group you own.",
       "Turn notifications off in Settings > Notifications or in your phone's settings.",
       `Settings > Account > Delete Account erases your account at once: your profile, expenses, budgets, income, notifications, Dream AI chats and sign-in. Groups you created are deleted for all their members; from groups you joined you are removed, and the expenses you added there stay with that group. Receipt and profile photo files are no longer linked to any account; to have those files erased too, email ${SUPPORT_EMAIL}.`,
+      `Can't open the app? Email ${SUPPORT_EMAIL} from the email address of your account with the subject "Delete my account". We confirm it is you and delete the account and its data within 30 days.`,
     ],
   },
   {
@@ -133,7 +149,10 @@ export const PRIVACY: LegalSection[] = [
   {
     id: "contact",
     title: "Contact",
-    paras: [`Questions or requests about your data: ${OWNER} (Dream Pocket), ${OWNER_PLACE}, ${SUPPORT_EMAIL}.`],
+    paras: [
+      `Questions or requests about your data: ${OWNER} (Dream Pocket), ${OWNER_PLACE}, ${SUPPORT_EMAIL}.`,
+      `Grievance Officer: ${OWNER}, ${SUPPORT_EMAIL}. We reply to complaints within 30 days.`,
+    ],
   },
 ];
 

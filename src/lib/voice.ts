@@ -4,7 +4,7 @@
  * /api/voice-expense to write it down and pull out the expenses. The clip lives
  * only in memory and is dropped after the request; nothing is uploaded elsewhere.
  */
-import { firebaseAuth } from "./firebase";
+import { firebaseAuth, appCheckHeaders } from "./firebase";
 import { todayISO } from "./expense-utils";
 import { t } from "./i18n";
 
@@ -235,7 +235,7 @@ async function post(body: Record<string, unknown>, signal?: AbortSignal, kind: A
     res = await fetch("/api/voice-expense", {
       method: "POST",
       signal,
-      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...(await appCheckHeaders()) },
       body: JSON.stringify(body),
     });
   } catch (err) {

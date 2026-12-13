@@ -1399,5 +1399,22 @@
   "Long-press any expense in History or Budget to edit or delete it": "ਹਿਸਟਰੀ ਜਾਂ ਬਜਟ ਵਿੱਚ ਕਿਸੇ ਵੀ ਖ਼ਰਚੇ ਨੂੰ ਲੰਮਾ ਦਬਾ ਕੇ ਐਡਿਟ ਜਾਂ ਮਿਟਾਓ",
   "Group admins can set a group photo and change the group name": "ਗਰੁੱਪ ਐਡਮਿਨ ਗਰੁੱਪ ਫ਼ੋਟੋ ਲਗਾ ਸਕਦੇ ਹਨ ਅਤੇ ਨਾਂ ਬਦਲ ਸਕਦੇ ਹਨ",
   "Delete Account now erases all your data, not only your sign-in": "ਖਾਤਾ ਮਿਟਾਉਣ 'ਤੇ ਹੁਣ ਸਿਰਫ਼ ਸਾਈਨ-ਇਨ ਨਹੀਂ, ਤੁਹਾਡਾ ਸਾਰਾ ਡਾਟਾ ਮਿਟ ਜਾਂਦਾ ਹੈ",
-  "App Lock no longer locks you out while you take a bill photo or pick a picture": "ਬਿੱਲ ਦੀ ਫ਼ੋਟੋ ਲੈਂਦੇ ਜਾਂ ਫ਼ੋਟੋ ਚੁਣਦੇ ਸਮੇਂ ਐਪ ਲੌਕ ਹੁਣ ਤੁਹਾਨੂੰ ਬਾਹਰ ਲੌਕ ਨਹੀਂ ਕਰਦਾ"
+  "App Lock no longer locks you out while you take a bill photo or pick a picture": "ਬਿੱਲ ਦੀ ਫ਼ੋਟੋ ਲੈਂਦੇ ਜਾਂ ਫ਼ੋਟੋ ਚੁਣਦੇ ਸਮੇਂ ਐਪ ਲੌਕ ਹੁਣ ਤੁਹਾਨੂੰ ਬਾਹਰ ਲੌਕ ਨਹੀਂ ਕਰਦਾ",
+  "Dream Pocket is built with these open-source packages. Thank you to everyone who makes them.": "Dream Pocket ਇਹਨਾਂ ਓਪਨ-ਸੋਰਸ ਪੈਕੇਜਾਂ ਨਾਲ ਬਣਿਆ ਹੈ। ਇਹਨਾਂ ਨੂੰ ਬਣਾਉਣ ਵਾਲੇ ਸਾਰਿਆਂ ਦਾ ਧੰਨਵਾਦ।",
+  "{count} packages": "{count} ਪੈਕੇਜ",
+  "Full license texts": "ਪੂਰੇ ਲਾਇਸੈਂਸ ਟੈਕਸਟ",
+  "The list could not be loaded. Check your internet connection and open this page again.": "ਸੂਚੀ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੀ। ਆਪਣਾ ਇੰਟਰਨੈੱਟ ਕਨੈਕਸ਼ਨ ਜਾਂਚੋ ਅਤੇ ਇਹ ਪੰਨਾ ਦੁਬਾਰਾ ਖੋਲ੍ਹੋ।",
+  "Allowed": "ਇਜਾਜ਼ਤ ਹੈ",
+  "Blocked": "ਬਲੌਕ ਹੈ",
+  "Asks when needed": "ਲੋੜ ਪੈਣ 'ਤੇ ਪੁੱਛਦਾ ਹੈ",
+  "Dream Pocket asks for a permission only when you use the feature that needs it. You can change these at any time.": "Dream Pocket ਕੋਈ ਵੀ ਇਜਾਜ਼ਤ ਤਦ ਹੀ ਮੰਗਦਾ ਹੈ ਜਦੋਂ ਤੁਸੀਂ ਉਸ ਦੀ ਲੋੜ ਵਾਲਾ ਫੀਚਰ ਵਰਤਦੇ ਹੋ। ਤੁਸੀਂ ਇਹਨਾਂ ਨੂੰ ਕਦੇ ਵੀ ਬਦਲ ਸਕਦੇ ਹੋ।",
+  "Reminders, budget alerts and family updates. Asked when you turn notifications on.": "ਰਿਮਾਈਂਡਰ, ਬਜਟ ਅਲਰਟ ਅਤੇ ਪਰਿਵਾਰ ਦੇ ਅੱਪਡੇਟ। ਜਦੋਂ ਤੁਸੀਂ ਨੋਟੀਫਿਕੇਸ਼ਨ ਚਾਲੂ ਕਰਦੇ ਹੋ ਤਾਂ ਪੁੱਛਿਆ ਜਾਂਦਾ ਹੈ।",
+  "Microphone": "ਮਾਈਕ੍ਰੋਫ਼ੋਨ",
+  "Only while you speak an expense. The recording is not kept.": "ਸਿਰਫ਼ ਜਦੋਂ ਤੁਸੀਂ ਕੋਈ ਖਰਚਾ ਬੋਲਦੇ ਹੋ। ਰਿਕਾਰਡਿੰਗ ਰੱਖੀ ਨਹੀਂ ਜਾਂਦੀ।",
+  "Camera and photos": "ਕੈਮਰਾ ਅਤੇ ਫ਼ੋਟੋਆਂ",
+  "Only when you scan a bill or add a photo. You choose each picture.": "ਸਿਰਫ਼ ਬਿੱਲ ਸਕੈਨ ਕਰਨ ਜਾਂ ਫ਼ੋਟੋ ਜੋੜਨ ਵੇਲੇ। ਹਰ ਫ਼ੋਟੋ ਤੁਸੀਂ ਖੁਦ ਚੁਣਦੇ ਹੋ।",
+  "Fingerprint or face": "ਉਂਗਲ ਦਾ ਨਿਸ਼ਾਨ ਜਾਂ ਚਿਹਰਾ",
+  "Only for App Lock. Your phone does the check; Dream Pocket never sees your fingerprint or face.": "ਸਿਰਫ਼ ਐਪ ਲੌਕ ਲਈ। ਜਾਂਚ ਤੁਹਾਡਾ ਫ਼ੋਨ ਕਰਦਾ ਹੈ; Dream Pocket ਕਦੇ ਵੀ ਤੁਹਾਡਾ ਉਂਗਲ ਦਾ ਨਿਸ਼ਾਨ ਜਾਂ ਚਿਹਰਾ ਨਹੀਂ ਦੇਖਦਾ।",
+  "To allow a blocked permission, open your browser's site settings for Dream Pocket (or your phone's Settings > Apps > Dream Pocket) and set it to Allow.": "ਬਲੌਕ ਕੀਤੀ ਇਜਾਜ਼ਤ ਦੇਣ ਲਈ, ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ Dream Pocket ਦੀਆਂ ਸਾਈਟ ਸੈਟਿੰਗਾਂ (ਜਾਂ ਫ਼ੋਨ ਵਿੱਚ ਸੈਟਿੰਗਾਂ > ਐਪਾਂ > Dream Pocket) ਖੋਲ੍ਹੋ ਅਤੇ ਇਸਨੂੰ ਇਜਾਜ਼ਤ ਦਿਓ (Allow) ਕਰੋ।",
+  "App permissions": "ਐਪ ਇਜਾਜ਼ਤਾਂ"
 }

@@ -41,3 +41,8 @@ export function isFirebaseReady() {
 export async function firebaseMessaging(): Promise<Messaging | null> {
   return null;
 }
+
+/** App Check is off against the emulators (same shape as src/lib/firebase.ts). */
+export async function appCheckHeaders(): Promise<Record<string, string>> {
+  return {};
+}

@@ -1399,5 +1399,22 @@
   "Long-press any expense in History or Budget to edit or delete it": "Tekan lama pengeluaran mana pun di Riwayat atau Anggaran untuk mengedit atau menghapusnya",
   "Group admins can set a group photo and change the group name": "Admin grup bisa memasang foto grup dan mengganti nama grup",
   "Delete Account now erases all your data, not only your sign-in": "Hapus Akun kini menghapus semua data kamu, bukan hanya akses masuk",
-  "App Lock no longer locks you out while you take a bill photo or pick a picture": "Kunci aplikasi tidak lagi mengunci kamu saat memotret tagihan atau memilih gambar"
+  "App Lock no longer locks you out while you take a bill photo or pick a picture": "Kunci aplikasi tidak lagi mengunci kamu saat memotret tagihan atau memilih gambar",
+  "Dream Pocket is built with these open-source packages. Thank you to everyone who makes them.": "Dream Pocket dibuat dengan paket open source berikut. Terima kasih kepada semua pembuatnya.",
+  "{count} packages": "{count} paket",
+  "Full license texts": "Teks lisensi lengkap",
+  "The list could not be loaded. Check your internet connection and open this page again.": "Daftar tidak bisa dimuat. Periksa koneksi internet Anda lalu buka halaman ini lagi.",
+  "Allowed": "Diizinkan",
+  "Blocked": "Diblokir",
+  "Asks when needed": "Bertanya saat diperlukan",
+  "Dream Pocket asks for a permission only when you use the feature that needs it. You can change these at any time.": "Dream Pocket hanya meminta izin saat Anda memakai fitur yang membutuhkannya. Anda bisa mengubahnya kapan saja.",
+  "Reminders, budget alerts and family updates. Asked when you turn notifications on.": "Pengingat, peringatan anggaran, dan kabar keluarga. Ditanyakan saat Anda menyalakan notifikasi.",
+  "Microphone": "Mikrofon",
+  "Only while you speak an expense. The recording is not kept.": "Hanya saat Anda mengucapkan pengeluaran. Rekamannya tidak disimpan.",
+  "Camera and photos": "Kamera dan foto",
+  "Only when you scan a bill or add a photo. You choose each picture.": "Hanya saat Anda memindai tagihan atau menambah foto. Anda memilih setiap gambar.",
+  "Fingerprint or face": "Sidik jari atau wajah",
+  "Only for App Lock. Your phone does the check; Dream Pocket never sees your fingerprint or face.": "Hanya untuk Kunci Aplikasi. Ponsel Anda yang memeriksa; Dream Pocket tidak pernah melihat sidik jari atau wajah Anda.",
+  "To allow a blocked permission, open your browser's site settings for Dream Pocket (or your phone's Settings > Apps > Dream Pocket) and set it to Allow.": "Untuk mengizinkan izin yang diblokir, buka setelan situs Dream Pocket di browser (atau di ponsel: Setelan > Aplikasi > Dream Pocket) lalu ubah ke Izinkan (Allow).",
+  "App permissions": "Izin aplikasi"
 }

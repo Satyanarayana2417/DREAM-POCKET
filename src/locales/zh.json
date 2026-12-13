@@ -1399,5 +1399,22 @@
   "Long-press any expense in History or Budget to edit or delete it": "在历史或预算中长按任意支出即可编辑或删除",
   "Group admins can set a group photo and change the group name": "群组管理员可以设置群组照片并修改群组名称",
   "Delete Account now erases all your data, not only your sign-in": "删除账户现在会清除你的全部数据，而不仅是登录信息",
-  "App Lock no longer locks you out while you take a bill photo or pick a picture": "拍账单照片或选择图片时，应用锁不再把你锁在外面"
+  "App Lock no longer locks you out while you take a bill photo or pick a picture": "拍账单照片或选择图片时，应用锁不再把你锁在外面",
+  "Dream Pocket is built with these open-source packages. Thank you to everyone who makes them.": "Dream Pocket 使用了以下开源软件包。感谢所有开发者。",
+  "{count} packages": "{count} 个软件包",
+  "Full license texts": "完整许可证文本",
+  "The list could not be loaded. Check your internet connection and open this page again.": "无法加载列表。请检查网络连接后重新打开此页面。",
+  "Allowed": "已允许",
+  "Blocked": "已阻止",
+  "Asks when needed": "需要时询问",
+  "Dream Pocket asks for a permission only when you use the feature that needs it. You can change these at any time.": "只有在您使用需要某项权限的功能时，Dream Pocket 才会请求该权限。您可以随时更改。",
+  "Reminders, budget alerts and family updates. Asked when you turn notifications on.": "提醒、预算提醒和家庭动态。在您开启通知时询问。",
+  "Microphone": "麦克风",
+  "Only while you speak an expense. The recording is not kept.": "仅在您说出一笔支出时使用。录音不会保存。",
+  "Camera and photos": "相机和照片",
+  "Only when you scan a bill or add a photo. You choose each picture.": "仅在您扫描账单或添加照片时使用。每张照片都由您自己选择。",
+  "Fingerprint or face": "指纹或面容",
+  "Only for App Lock. Your phone does the check; Dream Pocket never sees your fingerprint or face.": "仅用于应用锁。验证由您的手机完成；Dream Pocket 永远看不到您的指纹或面容。",
+  "To allow a blocked permission, open your browser's site settings for Dream Pocket (or your phone's Settings > Apps > Dream Pocket) and set it to Allow.": "要允许被阻止的权限，请在浏览器中打开 Dream Pocket 的网站设置（或在手机上打开 设置 > 应用 > Dream Pocket），并将其设为允许 (Allow)。",
+  "App permissions": "应用权限"
 }

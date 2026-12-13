@@ -2,6 +2,7 @@ import { SettingsGroup, SettingsRow } from "@/components/SettingsUI";
 import { Star, ChevronRight, FileText, Sparkles, Scale, Info, Heart } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { t } from "@/lib/i18n";
+import { APP_VERSION } from "@/lib/whatsNew";
 
 export function AboutSettings() {
   const navigate = useNavigate();
@@ -19,7 +20,7 @@ export function AboutSettings() {
           {t("Manage your personal expenses, income and family finances in one place.")}
         </p>
         <div className="mt-4 rounded-full bg-secondary px-3 py-1 text-[12px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
-          {t("Version {version}", { version: "1.0.0" })}
+          {t("Version {version}", { version: APP_VERSION })}
         </div>
       </div>
 

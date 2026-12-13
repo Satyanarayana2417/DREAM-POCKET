@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>Expense Manager</string>
+        <string>Dream Pocket</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -69,6 +69,14 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Dream Pocket uses the microphone only while you speak an expense, to fill in its details. The recording is not kept.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Home Expense Manager uses Face ID to securely unlock your expense data.</string>
+	<string>Dream Pocket uses Face ID only for App Lock, to unlock the app. Your face data stays on your iPhone.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Dream Pocket uses the camera only when you scan a bill or take a receipt, profile or group photo.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Dream Pocket opens your photos only when you choose a receipt, profile or group picture to add.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Dream Pocket saves a receipt or report to your photos only when you choose Save.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Dream Pocket turns your speech into text while you speak an expense, so you can see the words as you talk.</string>
 </dict>
 </plist>

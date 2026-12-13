@@ -1,5 +1,5 @@
 import { SettingsGroup, SettingsRow } from "@/components/SettingsUI";
-import { FileText, Database, ChevronRight, ShieldCheck } from "lucide-react";
+import { FileText, Scale, ShieldCheck, KeyRound, Trash2 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { t } from "@/lib/i18n";
 
@@ -17,16 +17,28 @@ export function DataPrivacy() {
 
       <SettingsGroup title={t("Personal Data")}>
         <SettingsRow
+          icon={KeyRound}
+          iconBg="bg-emerald-500"
+          title={t("App permissions")}
+          onClick={() => navigate({ to: "/settings", search: { view: "privacy", subview: "permissions" } })}
+        />
+        <SettingsRow
           icon={FileText}
           iconBg="bg-blue-500"
           title={t("Privacy Policy")}
-          onClick={() => navigate({ to: '/settings', search: { view: 'about', subview: 'privacy-policy' } })}
+          onClick={() => navigate({ to: "/privacy" })}
         />
         <SettingsRow
-          icon={Database}
+          icon={Scale}
           iconBg="bg-indigo-500"
-          title={t("Data Usage")}
-          onClick={() => {}}
+          title={t("Terms of Service")}
+          onClick={() => navigate({ to: "/terms" })}
+        />
+        <SettingsRow
+          icon={Trash2}
+          iconBg="bg-red-500"
+          title={t("Delete Account")}
+          onClick={() => navigate({ to: "/settings", search: { view: "account" } })}
         />
       </SettingsGroup>
     </div>

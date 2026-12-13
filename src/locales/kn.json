@@ -1399,5 +1399,22 @@
   "Long-press any expense in History or Budget to edit or delete it": "ಇತಿಹಾಸ ಅಥವಾ ಬಜೆಟ್‌ನಲ್ಲಿ ಯಾವುದೇ ಖರ್ಚನ್ನು ದೀರ್ಘವಾಗಿ ಒತ್ತಿ ಎಡಿಟ್ ಅಥವಾ ಅಳಿಸಿ",
   "Group admins can set a group photo and change the group name": "ಗುಂಪಿನ ಅಡ್ಮಿನ್ ಗುಂಪಿನ ಫೋಟೋ ಹಾಕಬಹುದು ಮತ್ತು ಹೆಸರು ಬದಲಿಸಬಹುದು",
   "Delete Account now erases all your data, not only your sign-in": "ಖಾತೆ ಅಳಿಸಿದರೆ ಈಗ ಸೈನ್-ಇನ್ ಮಾತ್ರವಲ್ಲ, ನಿಮ್ಮ ಎಲ್ಲ ಡೇಟಾ ಅಳಿಸಲಾಗುತ್ತದೆ",
-  "App Lock no longer locks you out while you take a bill photo or pick a picture": "ಬಿಲ್ ಫೋಟೋ ತೆಗೆಯುವಾಗ ಅಥವಾ ಚಿತ್ರ ಆಯ್ಕೆ ಮಾಡುವಾಗ ಆ್ಯಪ್ ಲಾಕ್ ಇನ್ನು ನಿಮ್ಮನ್ನು ಹೊರಗೆ ಲಾಕ್ ಮಾಡುವುದಿಲ್ಲ"
+  "App Lock no longer locks you out while you take a bill photo or pick a picture": "ಬಿಲ್ ಫೋಟೋ ತೆಗೆಯುವಾಗ ಅಥವಾ ಚಿತ್ರ ಆಯ್ಕೆ ಮಾಡುವಾಗ ಆ್ಯಪ್ ಲಾಕ್ ಇನ್ನು ನಿಮ್ಮನ್ನು ಹೊರಗೆ ಲಾಕ್ ಮಾಡುವುದಿಲ್ಲ",
+  "Dream Pocket is built with these open-source packages. Thank you to everyone who makes them.": "Dream Pocket ಈ ಓಪನ್-ಸೋರ್ಸ್ ಪ್ಯಾಕೇಜ್‌ಗಳಿಂದ ತಯಾರಾಗಿದೆ. ಇವನ್ನು ತಯಾರಿಸಿದ ಎಲ್ಲರಿಗೂ ಧನ್ಯವಾದಗಳು.",
+  "{count} packages": "{count} ಪ್ಯಾಕೇಜ್‌ಗಳು",
+  "Full license texts": "ಪೂರ್ಣ ಲೈಸೆನ್ಸ್ ಪಠ್ಯಗಳು",
+  "The list could not be loaded. Check your internet connection and open this page again.": "ಪಟ್ಟಿಯನ್ನು ಲೋಡ್ ಮಾಡಲಾಗಲಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ ಈ ಪುಟವನ್ನು ಮತ್ತೆ ತೆರೆಯಿರಿ.",
+  "Allowed": "ಅನುಮತಿ ಇದೆ",
+  "Blocked": "ತಡೆಹಿಡಿಯಲಾಗಿದೆ",
+  "Asks when needed": "ಅಗತ್ಯವಿದ್ದಾಗ ಕೇಳುತ್ತದೆ",
+  "Dream Pocket asks for a permission only when you use the feature that needs it. You can change these at any time.": "Dream Pocket ಯಾವುದೇ ಅನುಮತಿಯನ್ನು, ಅದು ಬೇಕಾದ ಫೀಚರ್ ಅನ್ನು ನೀವು ಬಳಸಿದಾಗ ಮಾತ್ರ ಕೇಳುತ್ತದೆ. ಇವನ್ನು ನೀವು ಯಾವಾಗ ಬೇಕಾದರೂ ಬದಲಿಸಬಹುದು.",
+  "Reminders, budget alerts and family updates. Asked when you turn notifications on.": "ರಿಮೈಂಡರ್‌ಗಳು, ಬಜೆಟ್ ಎಚ್ಚರಿಕೆಗಳು ಮತ್ತು ಕುಟುಂಬದ ಅಪ್‌ಡೇಟ್‌ಗಳು. ನೀವು ನೋಟಿಫಿಕೇಶನ್ ಆನ್ ಮಾಡಿದಾಗ ಕೇಳಲಾಗುತ್ತದೆ.",
+  "Microphone": "ಮೈಕ್ರೋಫೋನ್",
+  "Only while you speak an expense. The recording is not kept.": "ನೀವು ಖರ್ಚನ್ನು ಹೇಳುವಾಗ ಮಾತ್ರ. ರೆಕಾರ್ಡಿಂಗ್ ಇಟ್ಟುಕೊಳ್ಳಲಾಗುವುದಿಲ್ಲ.",
+  "Camera and photos": "ಕ್ಯಾಮೆರಾ ಮತ್ತು ಫೋಟೋಗಳು",
+  "Only when you scan a bill or add a photo. You choose each picture.": "ಬಿಲ್ ಸ್ಕ್ಯಾನ್ ಮಾಡುವಾಗ ಅಥವಾ ಫೋಟೋ ಸೇರಿಸುವಾಗ ಮಾತ್ರ. ಪ್ರತಿ ಚಿತ್ರವನ್ನು ನೀವೇ ಆರಿಸುತ್ತೀರಿ.",
+  "Fingerprint or face": "ಬೆರಳಚ್ಚು ಅಥವಾ ಮುಖ",
+  "Only for App Lock. Your phone does the check; Dream Pocket never sees your fingerprint or face.": "ಆ್ಯಪ್ ಲಾಕ್‌ಗಾಗಿ ಮಾತ್ರ. ಪರಿಶೀಲನೆಯನ್ನು ನಿಮ್ಮ ಫೋನ್ ಮಾಡುತ್ತದೆ; ನಿಮ್ಮ ಬೆರಳಚ್ಚು ಅಥವಾ ಮುಖವನ್ನು Dream Pocket ಎಂದಿಗೂ ನೋಡುವುದಿಲ್ಲ.",
+  "To allow a blocked permission, open your browser's site settings for Dream Pocket (or your phone's Settings > Apps > Dream Pocket) and set it to Allow.": "ತಡೆಹಿಡಿದ ಅನುಮತಿಯನ್ನು ನೀಡಲು, ನಿಮ್ಮ ಬ್ರೌಸರ್‌ನಲ್ಲಿ Dream Pocket ಸೈಟ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು (ಅಥವಾ ಫೋನ್‌ನಲ್ಲಿ ಸೆಟ್ಟಿಂಗ್‌ಗಳು > ಆ್ಯಪ್‌ಗಳು > Dream Pocket) ತೆರೆದು ಅನುಮತಿಸಿ (Allow) ಎಂದು ಬದಲಿಸಿ.",
+  "App permissions": "ಆ್ಯಪ್ ಅನುಮತಿಗಳು"
 }

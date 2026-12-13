@@ -1399,5 +1399,22 @@
   "Long-press any expense in History or Budget to edit or delete it": "Toque e segure qualquer gasto no Histórico ou no Orçamento para editar ou excluir",
   "Group admins can set a group photo and change the group name": "Admins do grupo podem pôr uma foto e mudar o nome do grupo",
   "Delete Account now erases all your data, not only your sign-in": "Excluir conta agora apaga todos os seus dados, não só o login",
-  "App Lock no longer locks you out while you take a bill photo or pick a picture": "O bloqueio do app não te tranca mais enquanto você fotografa uma conta ou escolhe uma imagem"
+  "App Lock no longer locks you out while you take a bill photo or pick a picture": "O bloqueio do app não te tranca mais enquanto você fotografa uma conta ou escolhe uma imagem",
+  "Dream Pocket is built with these open-source packages. Thank you to everyone who makes them.": "O Dream Pocket é feito com estes pacotes de código aberto. Obrigado a todos que os criam.",
+  "{count} packages": "{count} pacotes",
+  "Full license texts": "Textos completos das licenças",
+  "The list could not be loaded. Check your internet connection and open this page again.": "Não foi possível carregar a lista. Verifique sua conexão com a internet e abra esta página novamente.",
+  "Allowed": "Permitido",
+  "Blocked": "Bloqueado",
+  "Asks when needed": "Pergunta quando precisa",
+  "Dream Pocket asks for a permission only when you use the feature that needs it. You can change these at any time.": "O Dream Pocket só pede uma permissão quando você usa o recurso que precisa dela. Você pode mudar isso a qualquer momento.",
+  "Reminders, budget alerts and family updates. Asked when you turn notifications on.": "Lembretes, alertas de orçamento e novidades da família. Pedido quando você ativa as notificações.",
+  "Microphone": "Microfone",
+  "Only while you speak an expense. The recording is not kept.": "Só enquanto você fala uma despesa. A gravação não é guardada.",
+  "Camera and photos": "Câmera e fotos",
+  "Only when you scan a bill or add a photo. You choose each picture.": "Só quando você escaneia uma conta ou adiciona uma foto. Você escolhe cada imagem.",
+  "Fingerprint or face": "Digital ou rosto",
+  "Only for App Lock. Your phone does the check; Dream Pocket never sees your fingerprint or face.": "Só para o bloqueio do app. Quem verifica é o seu celular; o Dream Pocket nunca vê sua digital ou seu rosto.",
+  "To allow a blocked permission, open your browser's site settings for Dream Pocket (or your phone's Settings > Apps > Dream Pocket) and set it to Allow.": "Para permitir uma permissão bloqueada, abra as configurações do site do Dream Pocket no navegador (ou no celular: Configurações > Apps > Dream Pocket) e mude para Permitir (Allow).",
+  "App permissions": "Permissões do app"
 }
