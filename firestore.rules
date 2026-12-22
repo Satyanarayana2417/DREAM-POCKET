@@ -400,6 +400,16 @@ service cloud.firestore {
           && (resource.data.addedBy == request.auth.uid || fam(familyId).ownerId == request.auth.uid);
       }
 
+      // "Online" (WhatsApp style): while the group chat is open, each member keeps their own row
+      // fresh (only the server's time); the other members see who is online.
+      match /presence/{userId} {
+        allow read: if isMember(familyId);
+        allow create, update: if isMember(familyId) && isSelf(userId)
+          && request.resource.data.keys().hasOnly(['at'])
+          && request.resource.data.at == request.time;
+        allow delete: if isSelf(userId);
+      }
+
       match /travelWeeks/{weekId} {
         allow read: if isMember(familyId);
         allow create, update: if isMember(familyId) && isPayer(familyId) && paymentOk(familyId, weekId);

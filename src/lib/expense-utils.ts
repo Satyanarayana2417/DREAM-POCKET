@@ -53,6 +53,8 @@ export type Family = {
   ownerId: string;
   memberIds: string[]; // For easy querying
   pendingMemberIds?: string[];
+  /** The group's chat theme, the same for everyone (saved by api/family-push.ts "chat-theme"). */
+  chatTheme?: { id?: string; by?: string };
   /** Group photo (Cloudinary URL), set by the owner; initials when missing. */
   photoUrl?: string;
   /** Travel Tracker Mode (optional, off when missing). */
@@ -68,15 +70,17 @@ export type Family = {
 /** System message in a group chat (families/{id}/events, written by api/family-push.ts). */
 export type FamilyEvent = {
   id: string;
-  type: "added" | "joined" | "history" | "left" | "admin";
+  type: "added" | "joined" | "history" | "left" | "admin" | "theme";
   /** Who did it (added / sent history / approved). */
   by?: string;
   /** Who it is about. */
   user: string;
   /** joined: "link" | "qr" | "invite". */
   via?: string;
-  /** history: yyyy-MM-dd the shared history starts on. */
+  /** history: yyyy-MM-dd the shared history starts on. theme: the old theme id. */
   from?: string;
+  /** theme: the new theme id. */
+  to?: string;
   at?: { seconds: number } | null;
 };
 

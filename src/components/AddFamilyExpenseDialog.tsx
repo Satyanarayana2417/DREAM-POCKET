@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { playMoneyAnimation } from "@/components/MoneyAnimation";
 
-import { createFamilyExpense, sendFamilyPush } from "@/lib/data";
+import { createFamilyExpense, queueGroupExpenseNote } from "@/lib/data";
 import { useAuth } from "@/lib/auth";
 import { formatDate, t, tk } from "@/lib/i18n";
 import { todayISO } from "@/lib/expense-utils";
@@ -94,7 +94,8 @@ export function AddFamilyExpenseDialog({
           : t("Family expense added for {date}", { date: formatDate(new Date(`${values.date}T00:00:00`), { day: "2-digit", month: "short", year: "numeric" }) }),
       );
       onAdded?.({ id, date: values.date, amount: Number(values.amount) || 0 });
-      if (travel) void sendFamilyPush({ type: "travel-expense", familyId, expenseId: id });
+      // Every other member hears about it (several adds close together = one note).
+      queueGroupExpenseNote(familyId, id);
       setUploadProgress(0);
       // More spoken expenses waiting: the form fills in the next one and stays open.
       if (next) next();

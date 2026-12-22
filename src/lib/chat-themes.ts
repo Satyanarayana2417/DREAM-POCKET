@@ -39,15 +39,16 @@ const doodle = (id: string, name: string, bg: string, tint: string, op: number, 
   doodleOpacity: same(String(op)),
   mine,
 });
-const photo = (id: string, name: string, bg: string, mine: Pair): ChatTheme => ({
+/** `file`: the picture's name in /chat/ when it differs from the id (ids must be unique). */
+const photo = (id: string, name: string, bg: string, mine: Pair, file = id): ChatTheme => ({
   id,
   name,
   kind: "photo",
   bg: same(bg),
   doodle: same("#000"),
   doodleOpacity: same("0"),
-  image: `/chat/${id}.webp`,
-  thumb: `/chat/${id}-thumb.webp`,
+  image: `/chat/${file}.webp`,
+  thumb: `/chat/${file}-thumb.webp`,
   mine,
 });
 
@@ -80,8 +81,8 @@ export const CHAT_THEMES: ChatTheme[] = [
   photo("mint-silk", tk("Mint silk"), "#9fd8bf", { l: "#d6f5e6", d: "#13614a" }),
   photo("charcoal-silk", tk("Charcoal silk"), "#1d1e22", { l: "#e6e7ea", d: "#3b3e46" }),
   photo("night-wave", tk("Night wave"), "#0c0d11", { l: "#dfe3ea", d: "#2f3540" }),
-  photo("ocean", tk("Sea"), "#2a8a9a", { l: "#d2f0f4", d: "#0f5866" }),
-  photo("sky", tk("Clouds"), "#8fb4e0", { l: "#dbe9ff", d: "#234a80" }),
+  photo("sea", tk("Sea"), "#2a8a9a", { l: "#d2f0f4", d: "#0f5866" }, "ocean"),
+  photo("clouds", tk("Clouds"), "#8fb4e0", { l: "#dbe9ff", d: "#234a80" }, "sky"),
   photo("petals", tk("Petals"), "#f0b9cb", { l: "#ffe0ea", d: "#7a2f4c" }),
   photo("sunset", tk("Sunset"), "#e7a07e", { l: "#ffe1cf", d: "#7d3a2a" }),
 ];

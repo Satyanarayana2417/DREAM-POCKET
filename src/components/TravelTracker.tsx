@@ -4,7 +4,7 @@ import { BadgeCheck, CalendarRange, CircleDashed, Clock3, Copy, ImagePlus, India
 
 import { formatINR } from "@/lib/expense-utils";
 import { dateLocale, t, tk, tRich } from "@/lib/i18n";
-import { markTravelWeekPaid, saveTravelSettings, sendFamilyPush } from "@/lib/data";
+import { markTravelWeeksPaid, saveTravelSettings, sendFamilyPush } from "@/lib/data";
 import { shortDate } from "@/lib/family-chat";
 import { isUpiId, shiftISO, upiPayLink, weekLabel, type TravelSettings, type TravelWeek } from "@/lib/travel";
 import { uploadToCloudinary } from "@/lib/cloudinary";
@@ -52,19 +52,46 @@ export function WeekStatusPill({ status }: { status: TravelWeek["status"] }) {
 
 /* ------------------------------------------------------ Pay + payment proof */
 
+/** Weeks the payer still has to pay, oldest first. */
+const payableWeeks = (weeks: TravelWeek[]) => weeks.filter((w) => w.unpaid.length > 0).sort((a, b) => (a.id < b.id ? -1 : 1));
+
 /**
- * The payer's block on a week card: the amount to pay, and Pay (opens any UPI app with the
- * amount filled in). The week is marked paid only after the payer uploads the screenshot (+).
+ * The payer's one "Total to pay": every pending week added up into a single amount, with one
+ * Pay button (opens any UPI app with the total filled in). The weeks are marked paid only after
+ * the payer uploads the screenshot (+).
  */
-function PayBlock({ week, upiId, onPay }: { week: TravelWeek; upiId?: string; onPay?: (weekId: string) => void }) {
-  const amount = week.unpaidTotal;
+export function TravelPayTotal({
+  weeks,
+  upiId,
+  onPay,
+  className = "",
+}: {
+  weeks: TravelWeek[];
+  upiId?: string;
+  /** The payer tapped Pay (the page then offers the screenshot upload on return). */
+  onPay?: () => void;
+  className?: string;
+}) {
+  const payable = payableWeeks(weeks);
+  const amount = payable.reduce((s, w) => s + w.unpaidTotal, 0);
+  if (!payable.length || amount <= 0) return null;
   const upi = upiId?.trim() ?? "";
-  const link = upi && isUpiId(upi) ? upiPayLink(upi, amount, `Travel ${weekLabel(week.id)}`) : null;
+  const first = payable[0]!.id;
+  const last = payable[payable.length - 1]!.id;
+  const note = first === last ? `Travel ${weekLabel(first)}` : `Travel ${weekLabel(first)} - ${weekLabel(last)}`;
+  const link = upi && isUpiId(upi) ? upiPayLink(upi, amount, note) : null;
   return (
-    <div className="mt-4 rounded-2xl bg-[#0a8a5f]/[0.07] p-4 dark:bg-[#3ddc97]/[0.08]">
+    <div className={`rounded-[20px] bg-white p-4 shadow-[0_1px_2px_rgb(0_0_0/0.1)] dark:bg-[#1c1c1e] ${className}`}>
       <div className="flex items-end justify-between gap-3">
-        <span className="text-[13px] font-medium text-[#0a6e4c] dark:text-[#3ddc97]">{t("Amount to pay")}</span>
-        <span key={amount} className="value-pop num origin-right text-[30px] font-bold leading-none tracking-tight text-[#0a6e4c] dark:text-[#3ddc97]">
+        <span className="min-w-0">
+          <span className="block text-[13px] font-semibold text-[#0a6e4c] dark:text-[#3ddc97]">{t("Total to pay")}</span>
+          <span className="block truncate text-[12px] text-muted-foreground">
+            {payable.length === 1
+              ? t("Week of {week}", { week: wl(first) })
+              : t("{n} weeks · {from} to {to}", { n: payable.length, from: wl(first), to: wl(last) })}
+          </span>
+        </span>
+        <span key={amount} className="value-pop num origin-right shrink-0 text-[30px] font-bold leading-none tracking-tight text-[#0a6e4c] dark:text-[#3ddc97]">
           {formatINR(amount)}
         </span>
       </div>
@@ -72,7 +99,7 @@ function PayBlock({ week, upiId, onPay }: { week: TravelWeek; upiId?: string; on
         <>
           <a
             href={link}
-            onClick={() => onPay?.(week.id)}
+            onClick={() => onPay?.()}
             className="mt-3.5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#0e9b6b] to-[#0a7d55] text-[16.5px] font-semibold text-white shadow-[0_10px_22px_-12px_rgb(10_125_85/0.9)] transition-[scale,filter] duration-200 hover:brightness-110 active:scale-[0.98]"
           >
             <IndianRupee className="size-5" />
@@ -106,8 +133,8 @@ function PayBlock({ week, upiId, onPay }: { week: TravelWeek; upiId?: string; on
 }
 
 /**
- * The payer's "+" sheet: pick the week, attach the payment screenshot, and mark it paid.
- * The screenshot is saved with the payment, so everyone in the group can see it.
+ * The payer's "+" sheet: the pending weeks and their total, attach the payment screenshot, and
+ * mark them all paid. The screenshot is saved with each payment, so everyone in the group can see it.
  */
 export function PaymentProofSheet({
   open,
@@ -115,27 +142,22 @@ export function PaymentProofSheet({
   familyId,
   weeks,
   meUid,
-  weekId,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   familyId: string;
   weeks: TravelWeek[];
   meUid: string;
-  /** Preselect this week (the one the payer just paid). */
-  weekId?: string | null;
 }) {
-  const payable = weeks.filter((w) => w.unpaid.length > 0).sort((a, b) => (a.id < b.id ? -1 : 1)); // oldest first
-  const [pick, setPick] = useState<string | null>(null);
+  const payable = payableWeeks(weeks);
+  const total = payable.reduce((s, w) => s + w.unpaidTotal, 0);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   const [busy, setBusy] = useState(false);
-  const chosen = payable.find((w) => w.id === (pick ?? weekId)) ?? payable[0];
 
   const reset = () => {
     if (preview) URL.revokeObjectURL(preview);
-    setPick(null);
     setFile(null);
     setPreview(null);
     setProgress(0);
@@ -154,7 +176,7 @@ export function PaymentProofSheet({
   };
 
   async function submit() {
-    if (!chosen) return;
+    if (!payable.length) return;
     if (!file) return void toast.error(t("Add the payment screenshot first."));
     setBusy(true);
     try {
@@ -164,9 +186,18 @@ export function PaymentProofSheet({
       } catch {
         throw new Error("upload");
       }
-      await markTravelWeekPaid(familyId, chosen.id, chosen.unpaid, meUid, url);
-      toast.success(t("Week of {week} marked as paid", { week: wl(chosen.id) }));
-      void sendFamilyPush({ type: "travel-paid", familyId, weekId: chosen.id });
+      const done = await markTravelWeeksPaid(
+        familyId,
+        payable.map((w) => ({ weekId: w.id, items: w.unpaid })),
+        meUid,
+        url,
+      );
+      toast.success(
+        done.length === 1
+          ? t("Week of {week} marked as paid", { week: wl(done[0]!) })
+          : t("{n} weeks marked as paid", { n: done.length }),
+      );
+      for (const weekId of done) void sendFamilyPush({ type: "travel-paid", familyId, weekId });
       setBusy(false);
       reset();
       onOpenChange(false);
@@ -196,42 +227,33 @@ export function PaymentProofSheet({
             <ReceiptText className="size-5 text-[#0a8a5f] dark:text-[#3ddc97]" /> {t("Upload payment proof")}
           </SheetTitle>
           <SheetDescription className="text-[12.5px]">
-            {t("Everyone in the group sees that the week is paid, with your screenshot.")}
+            {t("Everyone in the group sees that the weeks are paid, with your screenshot.")}
           </SheetDescription>
         </SheetHeader>
 
-        {!chosen ? (
+        {!payable.length ? (
           <p className="flex items-center justify-center gap-2 px-5 py-12 text-center text-[13.5px] text-muted-foreground">
             <BadgeCheck className="size-4 text-[#0a8a5f]" /> {t("Nothing to pay right now.")}
           </p>
         ) : (
           <div className="space-y-4 px-4 pb-[max(env(safe-area-inset-bottom),16px)] pt-4">
-            {/* Which week */}
+            {/* The weeks in this payment, and their total */}
             <div className="overflow-hidden rounded-2xl bg-white dark:bg-[#1c1c1e]">
-              {payable.map((w) => {
-                const on = w.id === chosen.id;
-                return (
-                  <button
-                    key={w.id}
-                    type="button"
-                    disabled={busy}
-                    onClick={() => setPick(w.id)}
-                    aria-pressed={on}
-                    className={`flex w-full items-center gap-3 border-t border-black/[0.05] px-4 py-3.5 text-left first:border-t-0 dark:border-white/5 ${on ? "bg-[#0a8a5f]/[0.07]" : ""}`}
-                  >
-                    <span className={`grid size-5 shrink-0 place-items-center rounded-full border-2 ${on ? "border-[#0a8a5f] bg-[#0a8a5f]" : "border-black/20 dark:border-white/25"}`}>
-                      {on && <span className="size-2 rounded-full bg-white" />}
+              {payable.map((w) => (
+                <div key={w.id} className="flex items-center gap-3 border-t border-black/[0.05] px-4 py-3 first:border-t-0 dark:border-white/5">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[14.5px] font-medium">{t("Week of {week}", { week: wl(w.id) })}</span>
+                    <span className="block text-[12px] text-muted-foreground">
+                      {t(w.unpaid.length === 1 ? "{n} expense" : "{n} expenses", { n: w.unpaid.length })}
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14.5px] font-medium">{t("Week of {week}", { week: wl(w.id) })}</span>
-                      <span className="block text-[12px] text-muted-foreground">
-                        {t(w.unpaid.length === 1 ? "{n} expense" : "{n} expenses", { n: w.unpaid.length })}
-                      </span>
-                    </span>
-                    <span className="num shrink-0 text-[16px] font-semibold">{formatINR(w.unpaidTotal)}</span>
-                  </button>
-                );
-              })}
+                  </span>
+                  <span className="num shrink-0 text-[15px] font-medium">{formatINR(w.unpaidTotal)}</span>
+                </div>
+              ))}
+              <div className="flex items-center justify-between gap-3 border-t border-black/[0.08] bg-[#0a8a5f]/[0.07] px-4 py-3.5 dark:border-white/10">
+                <span className="text-[14px] font-semibold text-[#0a6e4c] dark:text-[#3ddc97]">{t("Total to pay")}</span>
+                <span className="num text-[20px] font-bold text-[#0a6e4c] dark:text-[#3ddc97]">{formatINR(total)}</span>
+              </div>
             </div>
 
             {/* Screenshot */}
@@ -280,7 +302,7 @@ export function PaymentProofSheet({
               ) : (
                 <>
                   <BadgeCheck className="size-5" />
-                  {tRich("Mark paid · <n>{amount}</n>", { n: (c) => <span className="num">{c}</span> }, { amount: formatINR(chosen.unpaidTotal) })}
+                  {tRich("Mark paid · <n>{amount}</n>", { n: (c) => <span className="num">{c}</span> }, { amount: formatINR(total) })}
                 </>
               )}
             </button>
@@ -300,19 +322,14 @@ export function WeekSummaryCard({
   canPay,
   payerNames,
   nameOf,
-  upiId,
-  onPay,
 }: {
   familyId: string;
   week: TravelWeek;
   meUid: string;
+  /** The viewer is a payer: they pay every pending week together (TravelPayTotal), not per week. */
   canPay: boolean;
   payerNames: string[];
   nameOf: (uid: string) => string;
-  /** Group's UPI ID (Travel Tracker settings): the payer's Pay button opens it. */
-  upiId?: string;
-  /** The payer tapped Pay (the page then offers the screenshot upload on return). */
-  onPay?: (weekId: string) => void;
 }) {
   void familyId;
   const waitingFor = joinNames(payerNames) || t("the payer");
@@ -393,7 +410,13 @@ export function WeekSummaryCard({
 
         {week.unpaid.length > 0 &&
           (canPay ? (
-            <PayBlock week={week} upiId={upiId} onPay={onPay} />
+            // A "late" week already says "added after payment · pending" above.
+            week.status !== "late" && (
+            <p className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-amber-500/10 px-3 py-2 text-[12.5px] text-amber-800 dark:text-amber-200">
+              <span>{t("Pending · added to Total to pay")}</span>
+              <b className="num shrink-0 text-[14px]">{formatINR(week.unpaidTotal)}</b>
+            </p>
+            )
           ) : (
             <p className="mt-3 text-center text-[12.5px] text-muted-foreground">
               {week.status === "open"
@@ -463,7 +486,7 @@ export function TravelWeeksSheet({
   nameOf: (uid: string) => string;
   focusWeek?: string | null;
   upiId?: string;
-  onPay?: (weekId: string) => void;
+  onPay?: () => void;
 }) {
   const pending = weeks.reduce((s, w) => s + w.unpaidTotal, 0);
   const paid = weeks.reduce((s, w) => s + w.paidTotal, 0);
@@ -496,6 +519,7 @@ export function TravelWeeksSheet({
           </div>
         </SheetHeader>
         <div className="space-y-3 px-3 pb-[max(env(safe-area-inset-bottom),16px)] pt-3">
+          {canPay && <TravelPayTotal weeks={weeks} upiId={upiId} onPay={onPay} />}
           {weeks.length === 0 ? (
             <p className="flex items-center justify-center gap-2 py-10 text-center text-[13px] text-muted-foreground">
               <Wallet className="size-4" /> {t("No travel expenses yet.")}
@@ -503,7 +527,7 @@ export function TravelWeeksSheet({
           ) : (
             weeks.map((w) => (
               <div key={w.id} data-sheet-week={w.id} className="scroll-mt-28">
-                <WeekSummaryCard familyId={familyId} week={w} meUid={meUid} canPay={canPay} payerNames={payerNames} nameOf={nameOf} upiId={upiId} onPay={onPay} />
+                <WeekSummaryCard familyId={familyId} week={w} meUid={meUid} canPay={canPay} payerNames={payerNames} nameOf={nameOf} />
               </div>
             ))
           )}

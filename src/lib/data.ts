@@ -27,7 +27,7 @@ import { firebaseAuth, firebaseDb, appCheckHeaders } from "./firebase";
 import { t } from "./i18n";
 import type { Budget, Income, Expense, Family, FamilyMember, FamilyBudget, FamilyExpense, FamilyInvitation, FamilyEvent } from "./expense-utils";
 import type { GroupPerms } from "./group-perms";
-import { applyPayment, type TravelSettings, type TravelWeekDoc, type TravelPayment, type TravelExpense } from "./travel";
+import { applyPayment, type TravelSettings, type TravelWeekDoc, type TravelExpense } from "./travel";
 import { historyCutoff, historyFromSeconds } from "./family-history";
 
 /* ---------------------------------- users --------------------------------- */
@@ -340,7 +340,8 @@ export async function sendFamilyPush(
     | { type: "history"; familyId: string; memberId: string }
     | { type: "delete-family"; familyId: string }
     | { type: "travel-expense"; familyId: string; expenseId: string }
-    | { type: "travel-paid"; familyId: string; weekId: string },
+    | { type: "travel-paid"; familyId: string; weekId: string }
+    | { type: "group-expense"; familyId: string; expenseIds: string[] },
 ) {
   try {
     const token = await firebaseAuth().currentUser?.getIdToken();
@@ -354,6 +355,103 @@ export async function sendFamilyPush(
   } catch {
     /* the in-app notification is already saved */
   }
+}
+
+/**
+ * "Siva added 2 expenses in Trip": expenses added close together go to the other members as ONE
+ * note. Each add waits 15 s for the next one; leaving the app sends what is waiting at once.
+ */
+const expenseNotes = new Map<string, { ids: string[]; timer: ReturnType<typeof setTimeout> }>();
+function flushExpenseNotes(familyId?: string) {
+  for (const [fid, q] of [...expenseNotes]) {
+    if (familyId && fid !== familyId) continue;
+    clearTimeout(q.timer);
+    expenseNotes.delete(fid);
+    void sendFamilyPush({ type: "group-expense", familyId: fid, expenseIds: q.ids.slice(0, 30) });
+  }
+}
+let expenseNotesHooked = false;
+export function queueGroupExpenseNote(familyId: string, expenseId: string) {
+  if (!expenseNotesHooked && typeof document !== "undefined") {
+    expenseNotesHooked = true;
+    document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && flushExpenseNotes());
+    window.addEventListener("pagehide", () => flushExpenseNotes());
+  }
+  const q = expenseNotes.get(familyId);
+  if (q) clearTimeout(q.timer);
+  const ids = [...(q?.ids ?? []), expenseId];
+  expenseNotes.set(familyId, { ids, timer: setTimeout(() => flushExpenseNotes(familyId), 15_000) });
+}
+
+/** A member counts as online while their presence row is younger than this. */
+export const ONLINE_MS = 50_000;
+
+/**
+ * "Online" in a group chat (WhatsApp style): while the chat is open and the app is in front,
+ * keeps this member's presence row fresh (every 20 s); hidden or closed removes it.
+ * Returns the stop function.
+ */
+export function keepGroupPresence(familyId: string, uid: string): () => void {
+  const ref = doc(firebaseDb(), `families/${familyId}/presence`, uid);
+  let timer: ReturnType<typeof setInterval> | null = null;
+  const beat = () => void setDoc(ref, { at: serverTimestamp() }).catch(() => {});
+  const away = () => void deleteDoc(ref).catch(() => {});
+  const start = () => {
+    if (timer) return;
+    beat();
+    timer = setInterval(beat, 20_000);
+  };
+  const stop = () => {
+    if (timer) clearInterval(timer);
+    timer = null;
+  };
+  const onVis = () => {
+    if (document.visibilityState === "visible") start();
+    else {
+      stop();
+      away();
+    }
+  };
+  if (document.visibilityState === "visible") start();
+  document.addEventListener("visibilitychange", onVis);
+  window.addEventListener("pagehide", away);
+  return () => {
+    document.removeEventListener("visibilitychange", onVis);
+    window.removeEventListener("pagehide", away);
+    stop();
+    away();
+  };
+}
+
+/** Live presence rows of a group: uid -> last beat (ms). */
+export function subscribeGroupPresence(familyId: string, on: (seen: Record<string, number>) => void): () => void {
+  return onSnapshot(
+    collection(firebaseDb(), `families/${familyId}/presence`),
+    (snap) => {
+      const seen: Record<string, number> = {};
+      snap.forEach((d) => {
+        const at = (d.data({ serverTimestamps: "estimate" }).at as Timestamp | undefined)?.toMillis?.();
+        if (at) seen[d.id] = at;
+      });
+      on(seen);
+    },
+    () => on({}),
+  );
+}
+
+/**
+ * The group's chat theme, for everyone in the group (who may edit group info). The server saves
+ * it and adds the chat message "Siva changed the theme from Love to Magenta".
+ */
+export async function setGroupChatTheme(familyId: string, theme: string) {
+  const token = await firebaseAuth().currentUser?.getIdToken();
+  if (!token) throw new Error("signed out");
+  const res = await fetch("/api/family-push", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...(await appCheckHeaders()) },
+    body: JSON.stringify({ type: "chat-theme", familyId, theme }),
+  });
+  if (!res.ok) throw new Error(`theme failed ${res.status}`);
 }
 
 /**
@@ -885,25 +983,34 @@ export async function saveTravelSettings(familyId: string, uid: string, next: { 
 }
 
 /**
- * "Payment Done" for one week: in a transaction, marks every expense of the week that is not
- * paid yet as paid and records who paid and when. A second confirmation pays nothing
- * (throws "already-paid"). Never changes the expense records themselves.
+ * "Payment Done" for the travel total: the payer paid every pending week at once. In one
+ * transaction each week gets a payment (same screenshot) that marks its unpaid expenses as paid
+ * and records who paid and when, so either all of them are marked or none. A second
+ * confirmation pays nothing (throws "already-paid"). Never changes the expense records themselves.
+ * Returns the ids of the weeks that got a payment (a week paid meanwhile on another phone is skipped).
  */
-export async function markTravelWeekPaid(
+export async function markTravelWeeksPaid(
   familyId: string,
-  weekId: string,
-  items: Pick<TravelExpense, "id" | "amount" | "addedBy">[],
+  weeks: { weekId: string; items: Pick<TravelExpense, "id" | "amount" | "addedBy">[] }[],
   by: string,
   /** The payment screenshot (uploaded first). */
   proof?: string,
-): Promise<TravelPayment> {
-  const ref = doc(firebaseDb(), `families/${familyId}/travelWeeks`, weekId);
-  return runTransaction(firebaseDb(), async (tx) => {
-    const snap = await tx.get(ref);
-    const next = applyPayment(snap.exists() ? (snap.data() as TravelWeekDoc) : null, items, by, new Date().toISOString(), proof);
-    if (!next) throw new Error("already-paid");
-    tx.set(ref, { weekId, paidIds: next.paidIds, payments: next.payments, updatedAt: serverTimestamp() }, { merge: true });
-    return next.payment;
+): Promise<string[]> {
+  const db = firebaseDb();
+  return runTransaction(db, async (tx) => {
+    const refs = weeks.map((w) => doc(db, `families/${familyId}/travelWeeks`, w.weekId));
+    const snaps = await Promise.all(refs.map((r) => tx.get(r))); // every read before any write
+    const at = new Date().toISOString();
+    const done: string[] = [];
+    weeks.forEach((w, i) => {
+      const snap = snaps[i]!;
+      const next = applyPayment(snap.exists() ? (snap.data() as TravelWeekDoc) : null, w.items, by, at, proof);
+      if (!next) return;
+      tx.set(refs[i]!, { weekId: w.weekId, paidIds: next.paidIds, payments: next.payments, updatedAt: serverTimestamp() }, { merge: true });
+      done.push(w.weekId);
+    });
+    if (!done.length) throw new Error("already-paid");
+    return done;
   });
 }
 

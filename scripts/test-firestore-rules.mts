@@ -617,6 +617,18 @@ await no("mallory reads travel weeks", () => getDocs(collection(M, `families/${f
 await ok("alice turns Travel Tracker off", () => saveTravelSettings(A, fid, "alice", { enabled: false, payerIds: ["bob"] }));
 await no("bob pays while Travel Tracker is off", () => markTravelWeekPaid(B, fid, "2026-12-07", [{ id: t3, amount: 50, addedBy: "erin" }], "bob"));
 
+// Online (presence): own row, server time only; members read, outsiders don't
+const pres = (f: Firestore, uid: string) => doc(f, `families/${fid}/presence`, uid);
+await ok("bob: online beat", () => setDoc(pres(B, "bob"), { at: serverTimestamp() }));
+await ok("alice: sees who is online", () => getDocs(collection(A, `families/${fid}/presence`)));
+await no("bob: beat for alice", () => setDoc(pres(B, "alice"), { at: serverTimestamp() }));
+await no("bob: a made-up time", () => setDoc(pres(B, "bob"), { at: new Date(Date.now() + 864e5) }));
+await no("bob: extra fields", () => setDoc(pres(B, "bob"), { at: serverTimestamp(), name: "x" }));
+await no("mallory: beat in someone else's group", () => setDoc(pres(M, "mallory"), { at: serverTimestamp() }));
+await no("mallory: reads who is online", () => getDocs(collection(M, `families/${fid}/presence`)));
+await no("alice: removes bob's row", () => deleteDoc(pres(A, "bob")));
+await ok("bob: goes offline", () => deleteDoc(pres(B, "bob")));
+
 // Server-only data
 await no("app writes notifyRuns", () => setDoc(doc(A, "notifyRuns", "x"), { a: 1 }));
 await no("app reads notifyRuns", () => getDocs(collection(A, "notifyRuns")));

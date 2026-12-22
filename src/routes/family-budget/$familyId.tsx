@@ -19,7 +19,7 @@ import {
 import { AppShell, Avatar } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth";
 import { dateLocale, formatDate, t, tCategory, tRich } from "@/lib/i18n";
-import { fetchFamilyById, fetchFamilyMembers, fetchFamilyBudgets, fetchFamilyExpenses, fetchUsersByIds, subscribeFamilyLive } from "@/lib/data";
+import { fetchFamilyById, fetchFamilyMembers, fetchFamilyBudgets, fetchFamilyExpenses, fetchUsersByIds, setGroupChatTheme, subscribeFamilyLive, keepGroupPresence, subscribeGroupPresence, ONLINE_MS } from "@/lib/data";
 import { currentMonthKey, categoryMeta, formatDisplayDate, formatINR, budgetStatus, type FamilyMember } from "@/lib/expense-utils";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -37,6 +37,7 @@ import { AddFamilyExpenseDialog } from "@/components/AddFamilyExpenseDialog";
 import { FamilyExpenseDetailsDialog } from "@/components/FamilyExpenseDetailsDialog";
 import { BackButton } from "@/components/BackButton";
 import { historyCutoff, historyLimited, visibleExpenses } from "@/lib/family-history";
+import { buildChatShareText, shareChatOnWhatsApp } from "@/lib/chat-share";
 import { canDo } from "@/lib/group-perms";
 import type { FamilyEvent } from "@/lib/expense-utils";
 import {
@@ -55,7 +56,7 @@ import {
 import { chatOrder, runningTotals, dayTotals, shortDate, localISO } from "@/lib/family-chat";
 import { todayISO } from "@/lib/expense-utils";
 import { buildWeeks, dateGuard, isPayer, isTravelOn, travelFromWeek, weekLabel, weekStart, type TravelWeekDoc } from "@/lib/travel";
-import { PaymentProofSheet, TravelSettingsSection, TravelWeeksSheet, WeekActivity, WeekSummaryCard } from "@/components/TravelTracker";
+import { PaymentProofSheet, TravelPayTotal, TravelSettingsSection, TravelWeeksSheet, WeekActivity, WeekSummaryCard } from "@/components/TravelTracker";
 
 export const Route = createFileRoute("/family-budget/$familyId")({
   // ?week=<monday> (from a travel notification) opens that week's summary
@@ -87,30 +88,29 @@ function FamilyDetailsRoute() {
   const [exitOpen, setExitOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
-  const [chatTheme] = useChatTheme();
+  // The group's chat theme (same for everyone); before anyone picked one, this phone's old pick.
+  const [localTheme] = useChatTheme();
+  const [themePending, setThemePending] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   /** The expense just added: the chat scrolls to it and flashes it once. */
   const [justAdded, setJustAdded] = useState<string | null>(null);
   const [weekDocs, setWeekDocs] = useState<Record<string, TravelWeekDoc>>({});
   const [weeksOpen, setWeeksOpen] = useState(false);
-  // Travel payer: the "+" sheet to upload the payment screenshot. After tapping Pay (the UPI app
-  // opens), coming back to the app opens it by itself for that week.
+  // Travel payer: the "+" sheet to upload the payment screenshot. After tapping Pay on the total
+  // (the UPI app opens), coming back to the app opens it by itself.
   const [proofOpen, setProofOpen] = useState(false);
-  const [proofWeek, setProofWeek] = useState<string | null>(null);
-  const awaitingProof = useRef<string | null>(null);
+  const awaitingProof = useRef(false);
   useEffect(() => {
     const back = () => {
       if (document.visibilityState !== "visible" || !awaitingProof.current) return;
-      setProofWeek(awaitingProof.current);
-      awaitingProof.current = null;
+      awaitingProof.current = false;
       setProofOpen(true);
     };
     document.addEventListener("visibilitychange", back);
     return () => document.removeEventListener("visibilitychange", back);
   }, []);
-  const onPay = (weekId: string) => {
-    awaitingProof.current = weekId;
-    setProofWeek(weekId);
+  const onPay = () => {
+    awaitingProof.current = true;
     setWeeksOpen(false);
   };
   const [focusWeek, setFocusWeek] = useState<string | null>(null);
@@ -148,6 +148,21 @@ function FamilyDetailsRoute() {
       },
     });
   }, [familyId, queryClient, user, navigate]);
+
+  // Online (WhatsApp style): my own beat while this chat is open, and everyone's rows.
+  const [seen, setSeen] = useState<Record<string, number>>({});
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    if (!familyId || !user) return;
+    const stopBeat = keepGroupPresence(familyId, user.uid);
+    const stopSub = subscribeGroupPresence(familyId, setSeen);
+    const tick = setInterval(() => setNowTick(Date.now()), 15_000);
+    return () => {
+      stopBeat();
+      stopSub();
+      clearInterval(tick);
+    };
+  }, [familyId, user]);
 
   const activeMembers = members.filter(m => m.status === "active");
   const activeMemberIds = activeMembers.map(m => m.userId);
@@ -207,6 +222,19 @@ function FamilyDetailsRoute() {
   const status = budgetStatus(totalFamilySpent, totalFamilyBudget);
   const isOwner = family?.ownerId === user?.uid;
   const mayEditInfo = canDo(family, user?.uid, "editInfo");
+  const groupTheme = family?.chatTheme?.id;
+  const chatTheme = themePending ?? groupTheme ?? localTheme;
+  // Shown at once; kept until the group's live data carries it (no flash back to the old one).
+  useEffect(() => {
+    if (themePending && groupTheme === themePending) setThemePending(null);
+  }, [groupTheme, themePending]);
+  const pickTheme = (id: string) => {
+    setThemePending(id);
+    setGroupChatTheme(familyId, id).catch(() => {
+      setThemePending(null);
+      toast.error(t("Could not change the theme. Check your internet and try again."));
+    });
+  };
   const mayAddMembers = canDo(family, user?.uid, "addMembers");
   const mayLink = canDo(family, user?.uid, "inviteLink");
   const maySendHistory = canDo(family, user?.uid, "sendHistory");
@@ -408,6 +436,13 @@ function FamilyDetailsRoute() {
   };
   const timeLabel = (secs?: number) =>
     secs ? new Date(secs * 1000).toLocaleTimeString(dateLocale(), { hour: "numeric", minute: "2-digit" }) : "";
+  const isOnline = (uid: string) => !!seen[uid] && nowTick - seen[uid]! < ONLINE_MS;
+  const onlineOthers = activeMembers.filter((m) => m.userId !== user?.uid && isOnline(m.userId));
+  const onlineLine = onlineOthers.length
+    ? onlineOthers.length === 1 && activeMembers.length === 2
+      ? t("online")
+      : t("{names} online", { names: onlineOthers.map((m) => memberName(m.userId).split(" ")[0]).join(", ") })
+    : "";
   const subtitleNames = activeMembers
     .map(m => (m.userId === user?.uid ? t("You") : memberName(m.userId).split(" ")[0]))
     .sort((a, b) => (a === t("You") ? -1 : b === t("You") ? 1 : 0))
@@ -436,7 +471,14 @@ function FamilyDetailsRoute() {
                 <GroupAvatar name={family.familyName} photoUrl={family.photoUrl} className="size-11 bg-[#fbd5d5] text-[15px] font-semibold text-[#9b1c1c] dark:bg-[#5b2121] dark:text-[#fecaca]" />
                 <span className="min-w-0">
                   <span className="block truncate text-[16.5px] font-semibold leading-tight text-[#1d1d1f] dark:text-white">{family.familyName}</span>
-                  <span className="mt-0.5 block truncate text-[12.5px] text-muted-foreground">{subtitleNames || memberCount(activeMembers.length)}</span>
+                  {onlineLine ? (
+                    <span className="mt-0.5 flex items-center gap-1.5 truncate text-[12.5px] font-medium text-[#0a8a5f] dark:text-[#34d399]">
+                      <span aria-hidden className="size-2 shrink-0 rounded-full bg-[#25d366]" />
+                      <span className="truncate">{onlineLine}</span>
+                    </span>
+                  ) : (
+                    <span className="mt-0.5 block truncate text-[12.5px] text-muted-foreground">{subtitleNames || memberCount(activeMembers.length)}</span>
+                  )}
                 </span>
               </button>
             </SheetTrigger>
@@ -521,12 +563,21 @@ function FamilyDetailsRoute() {
                     replace
                     className="flex items-center gap-4 px-5 py-3 transition-colors hover:bg-black/[0.03] dark:hover:bg-white/5"
                   >
-                    <Avatar name={memberName(member.userId)} photoURL={memberPhoto(member.userId)} size={44} />
+                    <span className="relative shrink-0">
+                      <Avatar name={memberName(member.userId)} photoURL={memberPhoto(member.userId)} size={44} />
+                      {member.userId !== user?.uid && isOnline(member.userId) && (
+                        <span aria-hidden className="absolute bottom-0 right-0 size-3.5 rounded-full border-2 border-white bg-[#25d366] dark:border-[#1c1c1e]" />
+                      )}
+                    </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[15.5px] font-medium">
                         {member.userId === user?.uid ? t("You") : memberName(member.userId)}
                       </span>
-                      <span className="block truncate text-[13px] text-muted-foreground">{t("Tap to view profile & expenses")}</span>
+                      {member.userId !== user?.uid && isOnline(member.userId) ? (
+                        <span className="block truncate text-[13px] font-medium text-[#0a8a5f] dark:text-[#34d399]">{t("online")}</span>
+                      ) : (
+                        <span className="block truncate text-[13px] text-muted-foreground">{t("Tap to view profile & expenses")}</span>
+                      )}
                     </span>
                     {member.userId === family.ownerId ? (
                       <AdminBadge />
@@ -667,17 +718,21 @@ function FamilyDetailsRoute() {
             </SheetContent>
           </Sheet>
 
-          {/* Invite link / QR (WhatsApp: share icon) */}
-          {mayLink && (
-            <button
-              type="button"
-              onClick={() => setLinkOpen(true)}
-              aria-label={t("Invite via link or QR code")}
-              className="grid size-10 shrink-0 place-items-center rounded-full text-[#1d1d1f] transition-colors hover:bg-black/[0.05] dark:text-white dark:hover:bg-white/10"
-            >
-              <Share2 className="size-[20px]" />
-            </button>
-          )}
+          {/* Share the whole chat on WhatsApp (the invite link is in the ⋮ menu) */}
+          <button
+            type="button"
+            onClick={() => {
+              void shareChatOnWhatsApp(
+                buildChatShareText({ groupName: family.familyName, expenses, nameOf: (uid) => (uid === user?.uid ? t("You") : memberName(uid)), travelWeeks: travelOn ? weekDocs : undefined }),
+                family.familyName,
+              ).catch(() => {});
+            }}
+            aria-label={t("Share chat on WhatsApp")}
+            title={t("Share chat on WhatsApp")}
+            className="grid size-10 shrink-0 place-items-center rounded-full text-[#1d1d1f] transition-colors hover:bg-black/[0.05] dark:text-white dark:hover:bg-white/10"
+          >
+            <Share2 className="size-[20px]" />
+          </button>
 
           {/* Month */}
           <DropdownMenu>
@@ -984,8 +1039,6 @@ function FamilyDetailsRoute() {
                           canPay={canPay}
                           payerNames={payerNames}
                           nameOf={memberName}
-                          upiId={travel?.upiId}
-                          onPay={onPay}
                         />
                         <WeekActivity week={weekById.get(weekStart(exp.date))!} meUid={user.uid} nameOf={memberName} />
                       </div>
@@ -993,6 +1046,10 @@ function FamilyDetailsRoute() {
                   </div>
                 );
               })}
+              {/* Payer: every pending week added up into one amount, one Pay button */}
+              {user && travelOn && canPay && travelPending > 0 && (
+                <TravelPayTotal weeks={weeks} upiId={travel?.upiId} onPay={onPay} className="mx-auto mt-4 max-w-[420px]" />
+              )}
               </>
             )}
           </div>
@@ -1060,12 +1117,10 @@ function FamilyDetailsRoute() {
           open={proofOpen}
           onOpenChange={(o) => {
             setProofOpen(o);
-            if (!o) setProofWeek(null);
           }}
           familyId={familyId}
           weeks={weeks}
           meUid={user.uid}
-          weekId={proofWeek}
         />
       )}
       {user && (
@@ -1086,7 +1141,7 @@ function FamilyDetailsRoute() {
             uid={user.uid}
             nextAdminName={nextAdmin ? memberName(nextAdmin.userId) : null}
           />
-          <ChatThemeSheet open={themeOpen} onOpenChange={setThemeOpen} />
+          <ChatThemeSheet open={themeOpen} onOpenChange={setThemeOpen} value={chatTheme} onPick={pickTheme} canChange={mayEditInfo} />
           <ReportGroupDialog open={reportOpen} onOpenChange={setReportOpen} family={family} onExit={() => setExitOpen(true)} />
         </>
       )}

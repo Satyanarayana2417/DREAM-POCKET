@@ -39,6 +39,7 @@ import {
   type ReportReason,
 } from "@/lib/data";
 import { permsOf, type GroupPerms } from "@/lib/group-perms";
+import { themeById } from "@/lib/chat-themes";
 import type { Family, FamilyEvent } from "@/lib/expense-utils";
 
 const fmtDay = (ms: number) => formatDate(ms, { day: "numeric", month: "short", year: "numeric" });
@@ -66,6 +67,13 @@ export function eventText(ev: FamilyEvent, me: string | undefined, nameOf: (uid:
       return ev.user === me ? t("You left") : t("{name} left", { name: user });
     case "admin":
       return ev.user === me ? t("You're now an admin") : t("{name} is now the admin", { name: user });
+    case "theme": {
+      const from = t(themeById(ev.from ?? "default").name);
+      const to = t(themeById(ev.to ?? "default").name);
+      return ev.by === me
+        ? t("You changed the theme from {from} to {to}", { from, to })
+        : t("{name} changed the theme from {from} to {to}", { name: who(ev.by), from, to });
+    }
     default:
       return "";
   }
