@@ -265,6 +265,13 @@ export async function POST(request: Request): Promise<Response> {
     const d = (await r.json()) as Json;
     return Object.fromEntries(Object.entries(d.fields ?? {}).map(([k, v]) => [k, val(v as Json)]));
   };
+  /** Like get, plus the server's own create time (clients can't set it). */
+  const getWithMeta = async (path: string): Promise<{ data: Json; createTime: string } | null> => {
+    const r = await fetch(`${base}/${path}`, { headers: { authorization: `Bearer ${token}` } });
+    if (!r.ok) return null;
+    const d = (await r.json()) as Json;
+    return { data: Object.fromEntries(Object.entries(d.fields ?? {}).map(([k, v]) => [k, val(v as Json)])), createTime: String(d.createTime ?? "") };
+  };
 
   type Note = { title: string; body: string; route: string };
   /** The receiver's language. */
@@ -352,7 +359,7 @@ export async function POST(request: Request): Promise<Response> {
   const wipeFamily = async (familyId: string, fam: Json, ownerName: string | undefined) => {
     const fid = encodeURIComponent(familyId);
     const names: string[] = [];
-    for (const sub of ["members", "expenses", "travelWeeks", "events", "joinRequests", "presence"]) names.push(...(await listNames(`families/${fid}/${sub}`)));
+    for (const sub of ["members", "expenses", "travelWeeks", "events", "joinRequests", "presence", "notified"]) names.push(...(await listNames(`families/${fid}/${sub}`)));
     for (const d of await query("familyBudgets", "familyId", familyId)) names.push(d.name);
     for (const d of await query("familyInvitations", "familyId", familyId)) if (val(d.fields?.status) === "pending") names.push(d.name);
     if (typeof fam.inviteCode === "string" && fam.inviteCode) names.push(`${docPrefix}familyInviteLinks/${fam.inviteCode}`);
@@ -620,16 +627,21 @@ export async function POST(request: Request): Promise<Response> {
     const fid = encodeURIComponent(fidRaw);
     const fam = await get(`families/${fid}`);
     if (!fam || !Array.isArray(fam.memberIds) || !fam.memberIds.includes(uid)) return json({ error: "forbidden" }, 403);
-    // Only the caller's own expenses, all added in the last 10 minutes (no replays of old ones);
-    // the note id comes from the sorted ids, so the same batch never notifies twice.
+    // Only the caller's own expenses, created (server time) in the last 10 minutes. Each expense
+    // is announced once: a server-only marker families/{id}/notified/{expenseId} is created first,
+    // and an expense whose marker already exists is left out (no repeats, no replays).
     const ids = [...new Set(body.expenseIds as string[])].sort();
     const exps: Json[] = [];
     for (const id of ids) {
-      const e = await get(`families/${fid}/expenses/${encodeURIComponent(id)}`);
-      const age = Date.now() - (Date.parse(String(e?.createdAt ?? "")) || 0);
-      if (!e || e.addedBy !== uid || age > 10 * 60_000) return json({ error: "forbidden" }, 403);
-      exps.push(e);
+      const m = await getWithMeta(`families/${fid}/expenses/${encodeURIComponent(id)}`);
+      const age = Date.now() - (Date.parse(m?.createTime ?? "") || 0);
+      if (!m || m.data.addedBy !== uid || age < 0 || age > 10 * 60_000) return json({ error: "forbidden" }, 403);
+      const fresh = await commit([
+        { update: { name: `${famPath(fidRaw)}/notified/${idPart(id)}`, fields: fieldsOf({ by: uid }) }, currentDocument: { exists: false } },
+      ]).then(() => true, () => false);
+      if (fresh) exps.push(m.data);
     }
+    if (!exps.length) return json({ ok: true, saved: 0, sent: 0 });
     exps.sort((x, y) => String(x.date).localeCompare(String(y.date)));
     let h = 2166136261; // FNV-1a of the whole batch
     for (const ch of ids.join(".")) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
