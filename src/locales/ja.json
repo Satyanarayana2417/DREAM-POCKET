@@ -1644,5 +1644,14 @@
   "{names} online": "{names}がオンライン",
   "Share chat on WhatsApp": "チャットをWhatsAppで共有",
   "💸 New group expense": "💸 グループの新しい支出",
-  "{name} added {n} expenses ({amount}) in {group}.": "{name}さんが{group}に{n}件の支出（{amount}）を追加しました。"
+  "{name} added {n} expenses ({amount}) in {group}.": "{name}さんが{group}に{n}件の支出（{amount}）を追加しました。",
+  "Added to the group, but not to your Home expenses. Add it there by hand.": "グループには追加されましたが、ホームの支出には追加されていません。手動で追加してください。",
+  "Also added to your Home expenses": "ホームの支出にも追加しました",
+  "Also add to my Home expenses": "ホームの支出にも追加する",
+  "Same amount and date, in your own expenses too": "同じ金額と日付で、自分の支出にも追加",
+  "Travel payer: all pending weeks add up into one total with one Pay button": "旅行の支払い：未払いの週がすべて合算され、合計1つと「支払う」ボタン1つになります",
+  "See who is online in a group, and the group's chat theme changes for everyone": "グループでオンラインの人が分かり、グループのチャットテーマは全員に反映されます",
+  "Share the whole group chat on WhatsApp from the share icon": "共有アイコンからグループチャット全体をWhatsAppで共有できます",
+  "Everyone in the group gets a note when you add expenses": "支出を追加すると、グループの全員に通知が届きます",
+  "Group expenses: pick which month they count in, and add them to your Home expenses too": "グループの支出：集計する月を選べて、ホームの支出にも追加できます"
 }

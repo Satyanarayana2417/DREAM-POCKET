@@ -216,7 +216,8 @@ function FamilyDetailsRoute() {
     return sum + (b?.budget || 0);
   }, 0);
   
-  const monthExpenses = expenses.filter(e => e.date.startsWith(selectedMonth));
+  // An expense counts in the month its adder chose, else in the month of its date.
+  const monthExpenses = expenses.filter(e => (e.budgetMonth || e.date.slice(0, 7)) === selectedMonth);
   const totalFamilySpent = monthExpenses.reduce((sum, e) => sum + Number(e.amount), 0);
 
   const status = budgetStatus(totalFamilySpent, totalFamilyBudget);
@@ -1076,8 +1077,8 @@ function FamilyDetailsRoute() {
             <AddFamilyExpenseDialog
               familyId={familyId}
               travel={travelOn ? { guard: travelGuard } : undefined}
-              onAdded={({ id, date }) => {
-                setSelectedMonth(date.slice(0, 7));
+              onAdded={({ id, date, month }) => {
+                setSelectedMonth(month || date.slice(0, 7));
                 setSearchQuery("");
                 setMemberFilter("all");
                 setJustAdded(id);

@@ -1644,5 +1644,14 @@
   "{names} online": "{names} 在线",
   "Share chat on WhatsApp": "通过 WhatsApp 分享聊天",
   "💸 New group expense": "💸 群组新支出",
-  "{name} added {n} expenses ({amount}) in {group}.": "{name} 在 {group} 中添加了 {n} 笔支出（{amount}）。"
+  "{name} added {n} expenses ({amount}) in {group}.": "{name} 在 {group} 中添加了 {n} 笔支出（{amount}）。",
+  "Added to the group, but not to your Home expenses. Add it there by hand.": "已添加到群组，但未添加到你的主页支出。请在那里手动添加。",
+  "Also added to your Home expenses": "也已添加到你的主页支出",
+  "Also add to my Home expenses": "同时添加到我的主页支出",
+  "Same amount and date, in your own expenses too": "相同金额和日期，也记入你自己的支出",
+  "Travel payer: all pending weeks add up into one total with one Pay button": "旅行付款人：所有待付的周合并为一个总额和一个“支付”按钮",
+  "See who is online in a group, and the group's chat theme changes for everyone": "在群组中查看谁在线，群组的聊天主题会为所有人更改",
+  "Share the whole group chat on WhatsApp from the share icon": "通过分享图标将整个群组聊天分享到 WhatsApp",
+  "Everyone in the group gets a note when you add expenses": "你添加支出时，群组中的每个人都会收到通知",
+  "Group expenses: pick which month they count in, and add them to your Home expenses too": "群组支出：选择计入哪个月，并同时添加到我的主页支出"
 }

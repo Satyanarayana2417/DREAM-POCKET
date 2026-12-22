@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { Home as HomeIcon } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { playMoneyAnimation } from "@/components/MoneyAnimation";
 
-import { createFamilyExpense, queueGroupExpenseNote } from "@/lib/data";
+import { createExpense, createFamilyExpense, queueGroupExpenseNote } from "@/lib/data";
+import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/lib/auth";
 import { formatDate, t, tk } from "@/lib/i18n";
 import { todayISO } from "@/lib/expense-utils";
@@ -35,12 +37,14 @@ export function AddFamilyExpenseDialog({
   /** Travel Tracker Mode is on: the expense counts in its week; a paid week is closed (guard). */
   travel?: { guard: (date: string) => string | null };
   /** Called with the new expense so the chat can jump to it (it may be on an earlier day). */
-  onAdded?: (e: { id: string; date: string; amount: number }) => void;
+  onAdded?: (e: { id: string; date: string; amount: number; month?: string }) => void;
 }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  // "Also add to my Home expenses": the same expense (same date and month) in your own expenses too.
+  const [alsoHome, setAlsoHome] = useState(false);
 
   /** One save path for manual and voice entries (same guard, same fields, same push). */
   async function saveFamilyExpense(values: ExpenseFormValues, file: File | null) {
@@ -69,7 +73,7 @@ export function AddFamilyExpenseDialog({
               : values.upiApp || "UPI")
           : values.paymentType;
 
-      return createFamilyExpense(familyId, user.uid, {
+      const common = {
         title: values.title,
         amount: values.amount,
         category: finalCategory,
@@ -78,9 +82,19 @@ export function AddFamilyExpenseDialog({
         imageUrl,
         paymentType: values.paymentType,
         paymentMethod: finalPaymentMethod,
-        // only set when on: Firestore rejects undefined fields
-        ...(travel ? { travel: true } : {}),
-      });
+        // only set when chosen: Firestore rejects undefined fields
+        ...(values.budgetMonth ? { budgetMonth: values.budgetMonth } : {}),
+      };
+      const id = await createFamilyExpense(familyId, user.uid, { ...common, ...(travel ? { travel: true } : {}) });
+      if (alsoHome) {
+        try {
+          await createExpense(user.uid, { ...common, isBudgetExpense: false });
+          void queryClient.invalidateQueries({ queryKey: ["expenses"] });
+        } catch {
+          toast.error(t("Added to the group, but not to your Home expenses. Add it there by hand."));
+        }
+      }
+      return id;
   }
 
   const createMutation = useMutation({
@@ -93,7 +107,8 @@ export function AddFamilyExpenseDialog({
           ? t("Family expense added for today")
           : t("Family expense added for {date}", { date: formatDate(new Date(`${values.date}T00:00:00`), { day: "2-digit", month: "short", year: "numeric" }) }),
       );
-      onAdded?.({ id, date: values.date, amount: Number(values.amount) || 0 });
+      onAdded?.({ id, date: values.date, amount: Number(values.amount) || 0, month: values.budgetMonth || undefined });
+      if (alsoHome) toast.success(t("Also added to your Home expenses"));
       // Every other member hears about it (several adds close together = one note).
       queueGroupExpenseNote(familyId, id);
       setUploadProgress(0);
@@ -146,6 +161,19 @@ export function AddFamilyExpenseDialog({
             onBack={() => setOpen(false)}
             onSubmit={(values, { file, next }) => createMutation.mutate({ values, file, next })}
             voiceAdd
+            monthChoice
+            extra={
+              <label className="flex cursor-pointer items-center gap-3 rounded-[1.25rem] bg-card p-4">
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+                  <HomeIcon className="size-[18px]" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-medium">{t("Also add to my Home expenses")}</span>
+                  <span className="block text-[12.5px] text-muted-foreground">{t("Same amount and date, in your own expenses too")}</span>
+                </span>
+                <Switch checked={alsoHome} onCheckedChange={setAlsoHome} aria-label={t("Also add to my Home expenses")} />
+              </label>
+            }
           />
         )}
       </DialogContent>

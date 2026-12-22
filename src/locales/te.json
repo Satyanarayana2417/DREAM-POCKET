@@ -1644,5 +1644,14 @@
   "{names} online": "{names} ఆన్‌లైన్‌లో ఉన్నారు",
   "Share chat on WhatsApp": "చాట్‌ను WhatsApp లో షేర్ చేయండి",
   "💸 New group expense": "💸 గ్రూప్‌లో కొత్త ఖర్చు",
-  "{name} added {n} expenses ({amount}) in {group}.": "{name} {group} లో {n} ఖర్చులు ({amount}) జోడించారు."
+  "{name} added {n} expenses ({amount}) in {group}.": "{name} {group} లో {n} ఖర్చులు ({amount}) జోడించారు.",
+  "Added to the group, but not to your Home expenses. Add it there by hand.": "గ్రూప్‌లో జోడించబడింది, కానీ మీ హోమ్ ఖర్చుల్లో కాదు. అక్కడ మీరే జోడించండి.",
+  "Also added to your Home expenses": "మీ హోమ్ ఖర్చుల్లో కూడా జోడించబడింది",
+  "Also add to my Home expenses": "నా హోమ్ ఖర్చుల్లో కూడా జోడించు",
+  "Same amount and date, in your own expenses too": "అదే మొత్తం, అదే తేదీ, మీ సొంత ఖర్చుల్లో కూడా",
+  "Travel payer: all pending weeks add up into one total with one Pay button": "ట్రావెల్ పేయర్: బాకీ ఉన్న అన్ని వారాలు కలిసి ఒకే మొత్తం, ఒకే పే బటన్ అవుతాయి",
+  "See who is online in a group, and the group's chat theme changes for everyone": "గ్రూప్‌లో ఎవరు ఆన్‌లైన్‌లో ఉన్నారో చూడండి, గ్రూప్ చాట్ థీమ్ అందరికీ మారుతుంది",
+  "Share the whole group chat on WhatsApp from the share icon": "షేర్ ఐకాన్ నుంచి మొత్తం గ్రూప్ చాట్‌ను WhatsApp లో షేర్ చేయండి",
+  "Everyone in the group gets a note when you add expenses": "మీరు ఖర్చులు జోడించినప్పుడు గ్రూప్‌లో అందరికీ నోటిఫికేషన్ వస్తుంది",
+  "Group expenses: pick which month they count in, and add them to your Home expenses too": "గ్రూప్ ఖర్చులు: ఏ నెలలో లెక్కించాలో ఎంచుకోండి, నా హోమ్ ఖర్చుల్లో కూడా జోడించండి"
 }

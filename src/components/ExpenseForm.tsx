@@ -131,6 +131,7 @@ export function ExpenseForm({
   dateLabel = t("Date"),
   voiceAdd = false,
   monthChoice = false,
+  extra,
   draftKey,
 }: {
   /** Whole title as one key, e.g. tk("Add <accent>Expense</accent>"), so each language can order the words. */
@@ -158,6 +159,8 @@ export function ExpenseForm({
   voiceAdd?: boolean;
   /** Personal expenses: the optional "Which month's budget should this expense use?" choice. */
   monthChoice?: boolean;
+  /** Extra options shown just above the submit button (e.g. the group form's "Also add to Home"). */
+  extra?: ReactNode;
   /**
    * Keeps a copy of what is typed (per user) under this key, so a reload (Android closing the
    * app in Recents, an app update) fills the form back in. Cleared on save and on Back.
@@ -973,6 +976,7 @@ export function ExpenseForm({
 
           {/* 7. Which month's budget (optional), kept low in the form: most expenses never need it */}
           {monthChoice && <MonthChoice value={form.watch("budgetMonth") || ""} date={form.watch("date")} onChange={(m) => form.setValue("budgetMonth", m, { shouldDirty: true })} />}
+          {extra}
 
           {/* 8. Bottom Button: Add Expense (sticky on mobile) */}
           <div className="sticky bottom-0 z-20 -mx-4 bg-gradient-to-t from-background from-60% to-transparent px-4 pt-5 pb-[max(env(safe-area-inset-bottom),16px)] md:static md:mx-0 md:bg-none md:px-0 md:pt-0 md:pb-0">

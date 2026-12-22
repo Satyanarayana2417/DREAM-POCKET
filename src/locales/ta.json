@@ -1644,5 +1644,14 @@
   "{names} online": "{names} ஆன்லைனில்",
   "Share chat on WhatsApp": "அரட்டையை WhatsApp இல் பகிர்",
   "💸 New group expense": "💸 குழுவில் புதிய செலவு",
-  "{name} added {n} expenses ({amount}) in {group}.": "{name} {group} இல் {n} செலவுகளை ({amount}) சேர்த்தார்."
+  "{name} added {n} expenses ({amount}) in {group}.": "{name} {group} இல் {n} செலவுகளை ({amount}) சேர்த்தார்.",
+  "Added to the group, but not to your Home expenses. Add it there by hand.": "குழுவில் சேர்க்கப்பட்டது, ஆனால் உங்கள் முகப்பு செலவுகளில் இல்லை. அங்கே நீங்களே சேர்க்கவும்.",
+  "Also added to your Home expenses": "உங்கள் முகப்பு செலவுகளிலும் சேர்க்கப்பட்டது",
+  "Also add to my Home expenses": "என் முகப்பு செலவுகளிலும் சேர்க்கவும்",
+  "Same amount and date, in your own expenses too": "அதே தொகை, அதே தேதி, உங்கள் சொந்த செலவுகளிலும்",
+  "Travel payer: all pending weeks add up into one total with one Pay button": "பயணக் கட்டணம் செலுத்துபவர்: நிலுவையில் உள்ள எல்லா வாரங்களும் ஒரே மொத்தத் தொகையாகவும் ஒரே செலுத்து பொத்தானாகவும் சேரும்",
+  "See who is online in a group, and the group's chat theme changes for everyone": "குழுவில் யார் ஆன்லைனில் இருக்கிறார்கள் என்று பாருங்கள், குழுவின் அரட்டை தீம் அனைவருக்கும் மாறும்",
+  "Share the whole group chat on WhatsApp from the share icon": "பகிர் ஐகானிலிருந்து முழு குழு அரட்டையையும் WhatsApp இல் பகிருங்கள்",
+  "Everyone in the group gets a note when you add expenses": "நீங்கள் செலவுகளைச் சேர்க்கும்போது குழுவில் உள்ள அனைவருக்கும் அறிவிப்பு வரும்",
+  "Group expenses: pick which month they count in, and add them to your Home expenses too": "குழு செலவுகள்: எந்த மாதத்தில் கணக்கிட வேண்டும் எனத் தேர்ந்தெடுங்கள், என் முகப்பு செலவுகளிலும் சேர்க்கவும்"
 }

@@ -126,6 +126,8 @@ export type FamilyExpense = {
   imageUrl?: string | null;
   /** Added while Travel Tracker Mode was on (counts in the weekly travel claim). */
   travel?: boolean;
+  /** yyyy-MM the adder chose ("Which month's budget should this expense use?"); else the date's month. */
+  budgetMonth?: string;
   paymentType?: string;
   paymentMethod?: string;
   createdAt?: { seconds: number } | null;

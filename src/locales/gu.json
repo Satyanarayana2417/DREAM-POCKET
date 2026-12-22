@@ -1644,5 +1644,14 @@
   "{names} online": "{names} ઓનલાઇન",
   "Share chat on WhatsApp": "ચેટ WhatsApp પર શેર કરો",
   "💸 New group expense": "💸 ગ્રુપમાં નવો ખર્ચ",
-  "{name} added {n} expenses ({amount}) in {group}.": "{name} એ {group} માં {n} ખર્ચ ({amount}) ઉમેર્યા."
+  "{name} added {n} expenses ({amount}) in {group}.": "{name} એ {group} માં {n} ખર્ચ ({amount}) ઉમેર્યા.",
+  "Added to the group, but not to your Home expenses. Add it there by hand.": "ગ્રુપમાં ઉમેરાયું, પણ તમારા હોમ ખર્ચમાં નહીં. ત્યાં જાતે ઉમેરો.",
+  "Also added to your Home expenses": "તમારા હોમ ખર્ચમાં પણ ઉમેરાયું",
+  "Also add to my Home expenses": "મારા હોમ ખર્ચમાં પણ ઉમેરો",
+  "Same amount and date, in your own expenses too": "એ જ રકમ અને તારીખ, તમારા પોતાના ખર્ચમાં પણ",
+  "Travel payer: all pending weeks add up into one total with one Pay button": "ટ્રાવેલ પેયર: બાકી બધા અઠવાડિયા ભેગા થઈને એક કુલ રકમ અને એક પે કરો બટન",
+  "See who is online in a group, and the group's chat theme changes for everyone": "ગ્રુપમાં કોણ ઓનલાઇન છે તે જુઓ, અને ગ્રુપની ચેટ થીમ બધા માટે બદલાય છે",
+  "Share the whole group chat on WhatsApp from the share icon": "શેર આઇકનથી આખી ગ્રુપ ચેટ WhatsApp પર શેર કરો",
+  "Everyone in the group gets a note when you add expenses": "તમે ખર્ચ ઉમેરો ત્યારે ગ્રુપમાં બધાને નોટિફિકેશન મળે છે",
+  "Group expenses: pick which month they count in, and add them to your Home expenses too": "ગ્રુપ ખર્ચ: કયા મહિનામાં ગણાશે તે પસંદ કરો, અને મારા હોમ ખર્ચમાં પણ ઉમેરો"
 }

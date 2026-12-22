@@ -1644,5 +1644,14 @@
   "{names} online": "{names} online",
   "Share chat on WhatsApp": "Compartilhar chat no WhatsApp",
   "💸 New group expense": "💸 Nova despesa do grupo",
-  "{name} added {n} expenses ({amount}) in {group}.": "{name} adicionou {n} despesas ({amount}) em {group}."
+  "{name} added {n} expenses ({amount}) in {group}.": "{name} adicionou {n} despesas ({amount}) em {group}.",
+  "Added to the group, but not to your Home expenses. Add it there by hand.": "Adicionado ao grupo, mas não às suas despesas do Início. Adicione lá manualmente.",
+  "Also added to your Home expenses": "Também adicionado às suas despesas do Início",
+  "Also add to my Home expenses": "Adicionar também às minhas despesas do Início",
+  "Same amount and date, in your own expenses too": "Mesmo valor e data, também nas suas próprias despesas",
+  "Travel payer: all pending weeks add up into one total with one Pay button": "Pagador da viagem: todas as semanas pendentes somam um único total com um único botão Pagar",
+  "See who is online in a group, and the group's chat theme changes for everyone": "Veja quem está online em um grupo, e o tema do chat do grupo muda para todos",
+  "Share the whole group chat on WhatsApp from the share icon": "Compartilhe o chat inteiro do grupo no WhatsApp pelo ícone de compartilhar",
+  "Everyone in the group gets a note when you add expenses": "Todos no grupo recebem um aviso quando você adiciona despesas",
+  "Group expenses: pick which month they count in, and add them to your Home expenses too": "Despesas do grupo: escolha em qual mês elas contam e adicione-as também às suas despesas do Início"
 }

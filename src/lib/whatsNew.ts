@@ -18,6 +18,17 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "2.9.0",
+    date: "2026-12-22",
+    items: [
+      tk("Travel payer: all pending weeks add up into one total with one Pay button"),
+      tk("See who is online in a group, and the group's chat theme changes for everyone"),
+      tk("Share the whole group chat on WhatsApp from the share icon"),
+      tk("Everyone in the group gets a note when you add expenses"),
+      tk("Group expenses: pick which month they count in, and add them to your Home expenses too"),
+    ],
+  },
+  {
     version: "2.8.1",
     date: "2026-12-13",
     items: [

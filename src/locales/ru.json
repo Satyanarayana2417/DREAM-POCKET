@@ -1644,5 +1644,14 @@
   "{names} online": "{names} в сети",
   "Share chat on WhatsApp": "Поделиться чатом в WhatsApp",
   "💸 New group expense": "💸 Новый расход в группе",
-  "{name} added {n} expenses ({amount}) in {group}.": "{name} добавил(а) расходов: {n} ({amount}) в {group}."
+  "{name} added {n} expenses ({amount}) in {group}.": "{name} добавил(а) расходов: {n} ({amount}) в {group}.",
+  "Added to the group, but not to your Home expenses. Add it there by hand.": "Добавлено в группу, но не в ваши расходы на Главной. Добавьте туда вручную.",
+  "Also added to your Home expenses": "Также добавлено в ваши расходы на Главной",
+  "Also add to my Home expenses": "Добавить и в мои расходы на Главной",
+  "Same amount and date, in your own expenses too": "Та же сумма и дата, и в ваших личных расходах",
+  "Travel payer: all pending weeks add up into one total with one Pay button": "Плательщик поездки: все неоплаченные недели складываются в одну сумму с одной кнопкой «Оплатить»",
+  "See who is online in a group, and the group's chat theme changes for everyone": "Смотрите, кто в сети в группе, а тема чата группы меняется у всех",
+  "Share the whole group chat on WhatsApp from the share icon": "Поделитесь всем чатом группы в WhatsApp через значок «Поделиться»",
+  "Everyone in the group gets a note when you add expenses": "Все в группе получают уведомление, когда вы добавляете расходы",
+  "Group expenses: pick which month they count in, and add them to your Home expenses too": "Расходы группы: выберите месяц, в котором они учитываются, и добавьте их и в свои расходы на Главной"
 }

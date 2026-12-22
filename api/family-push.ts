@@ -620,14 +620,20 @@ export async function POST(request: Request): Promise<Response> {
     const fid = encodeURIComponent(fidRaw);
     const fam = await get(`families/${fid}`);
     if (!fam || !Array.isArray(fam.memberIds) || !fam.memberIds.includes(uid)) return json({ error: "forbidden" }, 403);
-    const ids = [...new Set(body.expenseIds as string[])];
+    // Only the caller's own expenses, all added in the last 10 minutes (no replays of old ones);
+    // the note id comes from the sorted ids, so the same batch never notifies twice.
+    const ids = [...new Set(body.expenseIds as string[])].sort();
     const exps: Json[] = [];
     for (const id of ids) {
       const e = await get(`families/${fid}/expenses/${encodeURIComponent(id)}`);
-      if (e && e.addedBy === uid) exps.push(e);
+      const age = Date.now() - (Date.parse(String(e?.createdAt ?? "")) || 0);
+      if (!e || e.addedBy !== uid || age > 10 * 60_000) return json({ error: "forbidden" }, 403);
+      exps.push(e);
     }
-    if (!exps.length) return json({ error: "forbidden" }, 403);
     exps.sort((x, y) => String(x.date).localeCompare(String(y.date)));
+    let h = 2166136261; // FNV-1a of the whole batch
+    for (const ch of ids.join(".")) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+    const batchKey = h.toString(36);
     const me = await get(`users/${uid}`);
     const sum = exps.reduce((s, e) => s + Number(e.amount || 0), 0);
     const amount = `₹${sum.toLocaleString("en-IN")}`;
@@ -645,7 +651,7 @@ export async function POST(request: Request): Promise<Response> {
       };
       return {
         // once per batch per member (the batch is named by its first expense)
-        id: `gexp-${idPart(fidRaw)}-${idPart(ids[0]!)}-${idPart(uid)}`,
+        id: `gexp-${idPart(fidRaw)}-${idPart(uid)}-${idPart(ids[0])}-${ids.length}-${batchKey}`,
         data: { category: "family", kind: allTravel ? "travel" : "family-expense", familyId: fidRaw, ...(week ? { weekId: week } : {}) },
         note: {
           title: allTravel ? t("🧳 New travel expense") : t("💸 New group expense"),

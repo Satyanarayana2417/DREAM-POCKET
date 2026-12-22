@@ -13,6 +13,7 @@
 import fs from "node:fs";
 import { APP, FS, PROJECT, checker, deviceOpts, loadPlaywright, login, person, resetEmulators } from "./helpers.mts";
 import { loadFamilyPush } from "./api-under-test.mts";
+import { collection, getDocs, query, where } from "firebase/firestore";
 
 const [pwPath, shots, enginesArg] = process.argv.slice(2);
 const engines = (enginesArg ?? "chromium,webkit").split(",") as ("webkit" | "chromium")[];
@@ -192,6 +193,29 @@ for (const engine of engines) {
     fs.writeFileSync(`${shots}/${engine}-share.txt`, text);
   });
 
+  await check(`${tag}: group form: Previous month + "Also add to my Home expenses"; members get one note`, async () => {
+    const d = new Date();
+    const prev = `${d.getMonth() === 0 ? d.getFullYear() - 1 : d.getFullYear()}-${String(d.getMonth() === 0 ? 12 : d.getMonth()).padStart(2, "0")}`;
+    await a.page.goto(`${APP}/family-budget/G`);
+    await a.page.getByRole("button", { name: "Add Travel Expense" }).click({ timeout: 40000 });
+    await a.page.locator('input[name="amount"]').first().fill("640");
+    await a.page.locator('input[name="title"]').fill("Hotel");
+    await a.page.getByRole("button", { name: /^Previous month/ }).click();
+    await a.page.getByRole("switch", { name: "Also add to my Home expenses" }).click();
+    await shot(a.page, "9-group-form-month-home");
+    await a.page.locator('button[type="submit"]').last().click();
+    await a.page.getByText("Also added to your Home expenses").waitFor({ timeout: 20000 });
+    const mine = (await getDocs(query(collection(A.db, "expenses"), where("userId", "==", A.uid)))).docs.map((x) => x.data() as any);
+    const home = mine.find((e) => e.title === "Hotel");
+    must(home && home.amount === 640 && home.date === dayISO(0) && home.budgetMonth === prev && home.isBudgetExpense === false, `home copy ${JSON.stringify(home)}`);
+    const grp = (await getDocs(query(collection(A.db, "families/G/expenses"), where("title", "==", "Hotel")))).docs.map((x) => x.data() as any)[0];
+    must(grp?.budgetMonth === prev && grp.travel === true, `group expense ${JSON.stringify(grp)}`);
+    await a.page.waitForTimeout(17000); // the 15 s batch window
+    const notes = await (await realFetch(`${DOCS}/users/${B.uid}/notifications`, { headers: { authorization: "Bearer owner" } })).json();
+    const g = (notes.documents ?? []).filter((n: any) => n.name.includes("/gexp-"));
+    must(g.length === 1, `Bala's group-expense notes: ${g.length}`);
+  });
+
   await check(`${tag}: dark 390 + desktop 1440`, async () => {
     // a new pending expense so the total card shows again
     await exp("e5", C.uid, "Toll", 90, 0);
@@ -199,7 +223,7 @@ for (const engine of engines) {
       const v = await open(B, dark, width);
       failPages = { ...failPages, v: v.page };
       await v.page.goto(`${APP}/family-budget/G`);
-      await v.page.getByRole("link", { name: "Pay ₹90" }).waitFor({ timeout: 40000 });
+      await v.page.getByRole("link", { name: /^Pay ₹/ }).waitFor({ timeout: 40000 });
       await noSideScroll(v.page, name);
       await shot(v.page, `8-chat-${name}`);
       await v.ctx.close();

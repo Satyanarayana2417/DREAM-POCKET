@@ -1644,5 +1644,14 @@
   "{names} online": "{names} متصل",
   "Share chat on WhatsApp": "مشاركة الدردشة على WhatsApp",
   "💸 New group expense": "💸 مصروف جديد في المجموعة",
-  "{name} added {n} expenses ({amount}) in {group}.": "أضاف {name} {n} مصروفات ({amount}) في {group}."
+  "{name} added {n} expenses ({amount}) in {group}.": "أضاف {name} {n} مصروفات ({amount}) في {group}.",
+  "Added to the group, but not to your Home expenses. Add it there by hand.": "أُضيف إلى المجموعة، لكن ليس إلى مصروفاتك في الرئيسية. أضفه هناك يدويًا.",
+  "Also added to your Home expenses": "أُضيف أيضًا إلى مصروفاتك في الرئيسية",
+  "Also add to my Home expenses": "أضفه أيضًا إلى مصروفاتي في الرئيسية",
+  "Same amount and date, in your own expenses too": "المبلغ والتاريخ نفسهما، في مصروفاتك الخاصة أيضًا",
+  "Travel payer: all pending weeks add up into one total with one Pay button": "دافع السفر: كل الأسابيع المعلقة تُجمع في إجمالي واحد مع زر ادفع واحد",
+  "See who is online in a group, and the group's chat theme changes for everyone": "شاهد من متصل في المجموعة، وتتغير سمة دردشة المجموعة للجميع",
+  "Share the whole group chat on WhatsApp from the share icon": "شارك دردشة المجموعة كاملة على WhatsApp من أيقونة المشاركة",
+  "Everyone in the group gets a note when you add expenses": "يصل إشعار لكل أفراد المجموعة عند إضافتك مصروفات",
+  "Group expenses: pick which month they count in, and add them to your Home expenses too": "مصروفات المجموعة: اختر الشهر الذي تُحتسب فيه، وأضفها أيضًا إلى مصروفاتي في الرئيسية"
 }

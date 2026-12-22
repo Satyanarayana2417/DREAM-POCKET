@@ -1644,5 +1644,14 @@
   "{names} online": "{names} online",
   "Share chat on WhatsApp": "Bagikan obrolan di WhatsApp",
   "💸 New group expense": "💸 Pengeluaran grup baru",
-  "{name} added {n} expenses ({amount}) in {group}.": "{name} menambahkan {n} pengeluaran ({amount}) di {group}."
+  "{name} added {n} expenses ({amount}) in {group}.": "{name} menambahkan {n} pengeluaran ({amount}) di {group}.",
+  "Added to the group, but not to your Home expenses. Add it there by hand.": "Ditambahkan ke grup, tetapi tidak ke pengeluaran Beranda Anda. Tambahkan di sana secara manual.",
+  "Also added to your Home expenses": "Juga ditambahkan ke pengeluaran Beranda Anda",
+  "Also add to my Home expenses": "Tambahkan juga ke pengeluaran Beranda saya",
+  "Same amount and date, in your own expenses too": "Jumlah dan tanggal sama, juga di pengeluaran Anda sendiri",
+  "Travel payer: all pending weeks add up into one total with one Pay button": "Pembayar perjalanan: semua minggu tertunda dijumlahkan jadi satu total dengan satu tombol Bayar",
+  "See who is online in a group, and the group's chat theme changes for everyone": "Lihat siapa yang online di grup, dan tema obrolan grup berubah untuk semua orang",
+  "Share the whole group chat on WhatsApp from the share icon": "Bagikan seluruh obrolan grup lewat WhatsApp dari ikon bagikan",
+  "Everyone in the group gets a note when you add expenses": "Semua anggota grup mendapat pemberitahuan saat Anda menambah pengeluaran",
+  "Group expenses: pick which month they count in, and add them to your Home expenses too": "Pengeluaran grup: pilih bulan penghitungannya, dan tambahkan juga ke pengeluaran Beranda saya"
 }
