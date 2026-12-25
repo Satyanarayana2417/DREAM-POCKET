@@ -10,6 +10,7 @@ import {
   Check,
   ChevronRight,
   Settings as SettingsIcon,
+  Download,
   ArrowLeft,
   Camera,
   Loader2,
@@ -39,6 +40,7 @@ import {
 } from "@/lib/expense-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { openInstall, usePWAInstall } from "@/hooks/usePWAInstall";
 import { AppShell, Avatar } from "@/components/AppShell";
 import { ImageCropperDialog } from "@/components/ImageCropper";
 import { updateProfile } from "firebase/auth";
@@ -152,6 +154,8 @@ function ProfileRoute() {
   const expenseAmount = totalExpenses;
   const savingsAmount = currentIncome - totalExpenses;
 
+  const { isInstalled } = usePWAInstall();
+
   if (!profile) return null;
 
   const joinDate = (profile as any).createdAt
@@ -196,6 +200,17 @@ function ProfileRoute() {
       onClick: () => navigate({ to: "/settings" }),
       trailing: <ChevronRight className="size-[17px] text-muted-foreground/45 transition-[translate] duration-200 group-hover:translate-x-0.5" />,
     },
+    ...(isInstalled
+      ? []
+      : [
+          {
+            icon: Download,
+            title: t("Install Dream Pocket"),
+            subtitle: t("Open it from your Home Screen like any other app"),
+            onClick: openInstall,
+            trailing: <ChevronRight className="size-[17px] text-muted-foreground/45 transition-[translate] duration-200 group-hover:translate-x-0.5" />,
+          },
+        ]),
     {
       icon: HelpCircle,
       title: t("Help & Support"),

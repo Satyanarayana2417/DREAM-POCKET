@@ -1,33 +1,12 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
-import {
-  BarChart3,
-  Bell,
-  CheckCheck,
-  ChevronRight,
-  Circle,
-  CheckCircle2,
-  ExternalLink,
-  Lightbulb,
-  RotateCcw,
-  MailOpen,
-  Mail,
-  Sparkles,
-  Trash2,
-  Users,
-  Wallet,
-  TrendingUp,
-  X,
-} from "lucide-react";
+import { CheckCheck, ChevronRight, Circle, CheckCircle2, RotateCcw, MailOpen, Mail, Trash2 } from "lucide-react";
 import { isToday, isYesterday } from "date-fns";
 import { toast } from "sonner";
 
 import { useAuth } from "@/lib/auth";
 import {
   subscribeToNotifications,
-  markNotificationAsRead,
-  markNotificationAsUnread,
   markAllNotificationsAsRead,
   markNotificationsRead,
   subscribeToBin,
@@ -40,9 +19,8 @@ import {
   type BinNotification,
 } from "@/lib/notificationHistory";
 import { FullPageLoader } from "@/components/Loader";
-import { acceptInvitation, rejectInvitation, fetchInvitationStatus } from "@/lib/data";
 import { AppShell } from "@/components/AppShell";
-import { BackButton } from "@/components/BackButton";
+import { KIND_STYLE, PAGE_FONT, PageHeader, dateOf, isInsight, kindOf, shownText, type Kind } from "@/components/notifications/shared";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -54,21 +32,18 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { formatDate, t, tk } from "@/lib/i18n";
-import { friendlyError, netWrite } from "@/lib/net-errors";
 
 export const Route = createFileRoute("/notifications")({
-  validateSearch: (search: Record<string, unknown>): { view?: "bin" } =>
-    search.view === "bin" ? { view: "bin" } : {},
+  validateSearch: (search: Record<string, unknown>): { view?: "bin"; tab?: Exclude<Filter, "all"> } => ({
+    ...(search.view === "bin" ? { view: "bin" as const } : {}),
+    ...(FILTERS.some((f) => f.id === search.tab && f.id !== "all") ? { tab: search.tab as Exclude<Filter, "all"> } : {}),
+  }),
   component: NotificationsRoute,
 });
 
-/** Professional UI face for this page (Inter is loaded in index.html). */
-const PAGE_FONT = "font-[Inter,ui-sans-serif,system-ui,sans-serif] [&_h1]:font-[Inter,ui-sans-serif,system-ui,sans-serif] [&_h2]:font-[Inter,ui-sans-serif,system-ui,sans-serif]";
-
-/* ------------------------------------------------------------------ kinds */
+/* ------------------------------------------------------------------ filters */
 
 type Filter = "all" | "unread" | "updates" | "insights" | "family";
-type Kind = "tip" | "budget" | "report" | "insight" | "family" | "expense" | "income" | "general";
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: tk("All") },
@@ -78,66 +53,10 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: "family", label: tk("Family") },
 ];
 
-/** Derives a display kind from the stored notification (type + payload + text). Read-only: data is never changed. */
-function kindOf(n: AppNotification): Kind {
-  const hint = String(n.data?.category ?? n.data?.kind ?? n.data?.type ?? "").toLowerCase();
-  const text = `${n.title} ${n.body}`.toLowerCase();
-  if (n.type === "family" || hint === "family" || /\bfamily\b/.test(text)) return "family";
-  if (hint === "tip" || /\btip\b/.test(text)) return "tip";
-  if (hint === "report" || hint === "summary" || /report|summary/.test(text)) return "report";
-  if (hint === "insight" || /insight|lower than|higher than|compared/.test(text)) return "insight";
-  if (hint === "budget" || /budget/.test(text)) return "budget";
-  if (n.type === "expense") return "expense";
-  if (n.type === "income") return "income";
-  return "general";
-}
-
-const isInsight = (k: Kind) => k === "tip" || k === "report" || k === "insight";
-
-/** The page a tap on the row opens directly, or null (detail sheet instead). */
-function openableRoute(n: AppNotification): string | null {
-  const route = typeof n.route === "string" ? n.route : "";
-  if (!route.startsWith("/") || route.startsWith("//") || route === "/" || route.startsWith("/notifications")) return null;
-  if (n.data?.kind === "family-invite") return null;
-  return route;
-}
-
-const KIND_STYLE: Record<Kind, { icon: typeof Bell; tile: string; color: string }> = {
-  tip: { icon: Sparkles, tile: "bg-[#f1ebff] dark:bg-[#7c3aed]/20", color: "text-[#7c3aed]" },
-  insight: { icon: Lightbulb, tile: "bg-[#f1ebff] dark:bg-[#7c3aed]/20", color: "text-[#7c3aed]" },
-  report: { icon: BarChart3, tile: "bg-[#e8f0ff] dark:bg-[#2563eb]/20", color: "text-[#2563eb]" },
-  budget: { icon: Wallet, tile: "bg-[#e4f7ec] dark:bg-[#16a34a]/20", color: "text-[#16a34a]" },
-  family: { icon: Users, tile: "bg-[#fff1e3] dark:bg-[#f97316]/20", color: "text-[#f97316]" },
-  expense: { icon: TrendingUp, tile: "bg-[#ffecec] dark:bg-[#ff3b30]/20", color: "text-[#ff3b30]" },
-  income: { icon: TrendingUp, tile: "bg-[#e4f7ec] dark:bg-[#16a34a]/20", color: "text-[#16a34a]" },
-  general: { icon: Bell, tile: "bg-[#eef0f5] dark:bg-white/10", color: "text-[#5b5f6b] dark:text-white/70" },
-};
-
-/**
- * Title and body to show. Stored text stays as written (English from the server or other users),
- * except notifications that carry the values in `data`: those are drawn in the app language.
- */
-function shownText(n: AppNotification): { title: string; body: string } {
-  const d = n.data;
-  if (d?.kind === "family-invite" && d.inviterName && d.familyName) {
-    return {
-      title: t("Family invitation"),
-      body: t("{inviter} invited you to join the {family} family.", { inviter: String(d.inviterName), family: String(d.familyName) }),
-    };
-  }
-  return { title: n.title, body: n.body };
-}
-
-function dateOf(n: AppNotification) {
-  const d = new Date(n.createdAt);
-  return Number.isNaN(d.getTime()) ? new Date(0) : d;
-}
 function groupLabel(d: Date) {
   if (isToday(d)) return t("Today");
   if (isYesterday(d)) return t("Yesterday");
-  return d.getFullYear() === new Date().getFullYear()
-    ? formatDate(d, { weekday: "short", day: "numeric", month: "short" })
-    : formatDate(d, { day: "numeric", month: "short", year: "numeric" });
+  return t("Earlier");
 }
 function timeLabel(d: Date) {
   return isToday(d) || isYesterday(d)
@@ -153,13 +72,15 @@ function NotificationsRoute() {
 
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(true);
-  const [filter, setFilter] = useState<Filter>("all");
+  // The chosen tab lives in the address, so Back from a notification returns to the same tab.
+  const { view, tab } = Route.useSearch();
+  const filter: Filter = tab ?? "all";
+  const setFilter = (f: Filter) => void navigate({ to: "/notifications", search: f === "all" ? {} : { tab: f }, replace: true });
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [openId, setOpenId] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [bin, setBin] = useState<BinNotification[]>([]);
-  const inBin = Route.useSearch().view === "bin";
+  const inBin = view === "bin";
 
   useEffect(() => {
     if (loading) return;
@@ -229,7 +150,6 @@ function NotificationsRoute() {
     );
   }
 
-  const opened = notifications.find((n) => n.id === openId) ?? null;
   const visibleIds = visible.map((v) => v.n.id);
   const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
 
@@ -283,17 +203,10 @@ function NotificationsRoute() {
     }
   }
 
+  /** Always the notification's own page first; its button there opens the linked page. */
   function openNotification(n: AppNotification) {
-    if (selecting) {
-      toggleSelected(n.id);
-      return;
-    }
-    if (!n.read) void markNotificationAsRead(uid, n.id);
-    // A note about a page opens that page (like tapping the push); invites (Accept / Decline)
-    // and notes without a page open the detail sheet.
-    const route = openableRoute(n);
-    if (route) void navigate({ href: route });
-    else setOpenId(n.id);
+    if (selecting) toggleSelected(n.id);
+    else void navigate({ to: "/notifications/$id", params: { id: n.id } });
   }
 
   function toggleSelected(id: string) {
@@ -461,41 +374,6 @@ function NotificationsRoute() {
           </div>
         )}
       </div>
-
-      {/* detail sheet */}
-      <Dialog.Root open={Boolean(opened)} onOpenChange={(o) => !o && setOpenId(null)}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="dream-ai-overlay fixed inset-0 z-[60] bg-black/30 backdrop-blur-[2px]" />
-          {opened && (
-            <Dialog.Content
-              aria-describedby={undefined}
-              className="dream-ai-panel fixed inset-x-0 bottom-0 z-[61] max-h-[85dvh] overflow-y-auto rounded-t-[28px] bg-white px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-3 shadow-[0_-12px_40px_-12px_rgb(0_0_0/0.3)] outline-none dark:bg-[#151518] md:inset-0 md:m-auto md:h-fit md:w-[460px] md:rounded-[28px] md:pb-6 md:pt-6"
-            >
-              <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-black/15 dark:bg-white/20 md:hidden" />
-              <DetailBody
-                uid={uid}
-                notification={opened}
-                onClose={() => setOpenId(null)}
-                onOpenRoute={(route) => {
-                  setOpenId(null);
-                  navigate({ href: route });
-                }}
-                onToggleRead={async () => {
-                  const n = opened;
-                  setOpenId(null);
-                  if (n.read) await markNotificationAsUnread(uid, n.id);
-                  else await markNotificationAsRead(uid, n.id);
-                }}
-                onDelete={async () => {
-                  const n = opened;
-                  setOpenId(null);
-                  await removeWithUndo([n]);
-                }}
-              />
-            </Dialog.Content>
-          )}
-        </Dialog.Portal>
-      </Dialog.Root>
 
       {/* clear-all confirmation */}
       <AlertDialog open={confirmClear} onOpenChange={setConfirmClear}>
@@ -682,100 +560,6 @@ function SwipeRow({ children, onDelete, disabled }: { children: ReactNode; onDel
   );
 }
 
-function DetailBody({
-  uid,
-  notification: n,
-  onClose,
-  onOpenRoute,
-  onToggleRead,
-  onDelete,
-}: {
-  uid: string;
-  notification: AppNotification;
-  onClose: () => void;
-  onOpenRoute: (route: string) => void;
-  onToggleRead: () => void;
-  onDelete: () => void;
-}) {
-  const kind = kindOf(n);
-  const style = KIND_STYLE[kind];
-  const Icon = style.icon;
-  const d = dateOf(n);
-  const text = shownText(n);
-  const route = typeof n.route === "string" && n.route.startsWith("/") && n.route !== "/notifications" ? n.route : null;
-  return (
-    <div>
-      <div className="flex items-start gap-3.5">
-        <span className={`grid size-14 shrink-0 place-items-center rounded-[16px] ${style.tile}`}>
-          <Icon className={`size-[26px] ${style.color}`} />
-        </span>
-        <div className="min-w-0 flex-1 pt-1">
-          <Dialog.Title className="text-[18px] font-semibold leading-snug tracking-[-0.01em] text-[#14151a] dark:text-white">{text.title}</Dialog.Title>
-          <p className="num mt-0.5 text-[12.5px] text-[#6b6f7b] dark:text-white/50">
-            {d.getTime()
-              ? `${formatDate(d, { weekday: "long", day: "numeric", month: "short", year: "numeric" })} · ${formatDate(d, { hour: "numeric", minute: "2-digit" })}`
-              : ""}
-          </p>
-        </div>
-        <Dialog.Close
-          aria-label={t("Close")}
-          onClick={onClose}
-          className="grid size-9 shrink-0 place-items-center rounded-full bg-[#eceef3] text-[#1f2330] dark:bg-white/10 dark:text-white"
-        >
-          <X className="size-[18px]" />
-        </Dialog.Close>
-      </div>
-      <p className="mt-5 whitespace-pre-wrap text-[15.5px] leading-relaxed text-[#2b2e36] dark:text-white/85">{text.body}</p>
-
-      {n.data?.kind === "family-invite" && n.data?.invitationId && (
-        <InviteActions uid={uid} data={n.data} onJoined={(familyId) => onOpenRoute(`/family-budget/${familyId}`)} />
-      )}
-
-      <div className="mt-6 flex flex-col gap-2.5">
-        {route && n.data?.kind !== "family-invite" && (
-          <button
-            type="button"
-            onClick={() => onOpenRoute(route)}
-            className="flex h-12 items-center justify-center gap-2 rounded-full bg-[#1f2330] text-[15px] font-semibold text-white transition-[scale] active:scale-[0.98] dark:bg-white dark:text-[#14151a]"
-          >
-            {t("Open")} <ExternalLink className="size-4" />
-          </button>
-        )}
-        <div className="grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={onToggleRead}
-            className="flex h-12 items-center justify-center gap-2 rounded-full bg-[#eceef3] text-[14.5px] font-semibold text-[#1f2330] transition-[scale] active:scale-[0.98] dark:bg-white/10 dark:text-white"
-          >
-            {n.read ? <Mail className="size-4" /> : <MailOpen className="size-4" />}
-            {n.read ? t("Mark unread") : t("Mark read")}
-          </button>
-          <button
-            type="button"
-            onClick={onDelete}
-            className="flex h-12 items-center justify-center gap-2 rounded-full bg-[#e5484d]/10 text-[14.5px] font-semibold text-[#e5484d] transition-[scale] active:scale-[0.98]"
-          >
-            <Trash2 className="size-4" /> {t("Delete")}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** Sticky top bar: back button, page title (regular weight), one action on the right. */
-function PageHeader({ title, fallback, right }: { title: string; fallback: string; right?: ReactNode }) {
-  return (
-    <header className="sticky top-0 z-30 -mx-4 mb-1 flex h-[60px] items-center gap-1 bg-background/90 px-2 pt-[env(safe-area-inset-top)] backdrop-blur-xl [box-sizing:content-box] md:static md:mx-0 md:h-14 md:bg-transparent md:px-0 md:pt-0 md:backdrop-blur-none">
-      <BackButton fallback={fallback} className="size-10 shrink-0 hover:bg-black/[0.05] dark:hover:bg-white/10" iconClassName="size-[22px]" />
-      <h1 className="min-w-0 flex-1 truncate pl-1 text-[22px] font-medium tracking-[-0.015em] text-[#14151a] dark:text-white md:text-[28px]">
-        {title}
-      </h1>
-      {right}
-    </header>
-  );
-}
-
 function BinView({ uid, items }: { uid: string; items: BinNotification[] }) {
   const [confirmEmpty, setConfirmEmpty] = useState(false);
   const [forever, setForever] = useState<BinNotification | null>(null);
@@ -915,73 +699,6 @@ function BinView({ uid, items }: { uid: string; items: BinNotification[] }) {
         </AlertDialogContent>
       </AlertDialog>
     </>
-  );
-}
-
-/** Accept / Decline inside a family-invite notification (checks the invitation's live status). */
-function InviteActions({ uid, data, onJoined }: { uid: string; data: any; onJoined: (familyId: string) => void }) {
-  const [status, setStatus] = useState<"loading" | "pending" | "accepted" | "declined" | "gone">("loading");
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    let live = true;
-    fetchInvitationStatus(String(data.invitationId))
-      .then((s) => live && setStatus(s ?? "gone"))
-      .catch(() => live && setStatus("gone"));
-    return () => {
-      live = false;
-    };
-  }, [data.invitationId]);
-
-  async function answer(accept: boolean) {
-    setBusy(true);
-    try {
-      if (accept) {
-        await netWrite(() => acceptInvitation(String(data.familyId), uid, String(data.invitationId)));
-        toast.success(data.familyName ? t("You joined {family}", { family: String(data.familyName) }) : t("You joined the family"));
-        onJoined(String(data.familyId));
-      } else {
-        await netWrite(() => rejectInvitation(String(data.familyId), uid, String(data.invitationId)));
-        setStatus("declined");
-        toast(t("Invitation declined"));
-      }
-    } catch (err) {
-      toast.error(friendlyError(err, t("Could not update the invitation. Try again.")));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (status === "loading") return <div className="mt-5 h-12 animate-pulse rounded-full bg-[#eceef3] dark:bg-white/10" />;
-  if (status !== "pending") {
-    return (
-      <p className="mt-5 rounded-2xl bg-[#eceef3] px-4 py-3 text-[14px] text-[#3f434d] dark:bg-white/10 dark:text-white/75">
-        {status === "accepted"
-          ? t("You accepted this invitation.")
-          : status === "declined"
-            ? t("You declined this invitation.")
-            : t("This invitation is no longer available.")}
-      </p>
-    );
-  }
-  return (
-    <div className="mt-5 grid grid-cols-2 gap-2.5">
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => answer(true)}
-        className="flex h-12 items-center justify-center gap-2 rounded-full bg-[#0a8a5f] text-[15px] font-semibold text-white transition-[scale] active:scale-[0.98] disabled:opacity-60"
-      >
-        <CheckCircle2 className="size-[18px]" /> {busy ? t("Joining…") : t("Accept")}
-      </button>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => answer(false)}
-        className="flex h-12 items-center justify-center gap-2 rounded-full bg-[#eceef3] text-[15px] font-medium text-[#1f2330] transition-[scale] active:scale-[0.98] disabled:opacity-60 dark:bg-white/10 dark:text-white"
-      >
-        <X className="size-[18px]" /> {t("Decline")}
-      </button>
-    </div>
   );
 }
 

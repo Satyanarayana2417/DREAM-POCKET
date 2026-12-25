@@ -177,7 +177,7 @@ export function AppShell({
   }, [unreadCount]);
 
   const showFAB = location.pathname === "/" || location.pathname === "/expenses";
-  const hideBottomNav = isEditProfilePage || isReportsPage || isFamilyChat;
+  const hideBottomNav = isEditProfilePage || isReportsPage || isFamilyChat || /^\/notifications\/./.test(location.pathname);
 
   if (loading || !user) return <FullPageLoader label={t("Getting things ready…")} />;
 

@@ -3,8 +3,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   Download,
-  Share,
-  PlusSquare,
   Search,
   User,
   Bell,
@@ -13,9 +11,7 @@ import {
   Headphones,
   HelpCircle,
   ChevronRight,
-  Smartphone,
   CheckCircle2,
-  Info,
   ExternalLink,
   Sparkles,
   Compass,
@@ -24,18 +20,11 @@ import {
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
 import { AppShell } from "@/components/AppShell";
 import { NotificationSettings } from "@/components/NotificationSettings";
-import { usePWAInstall } from "@/hooks/usePWAInstall";
+import { openInstall, usePWAInstall } from "@/hooks/usePWAInstall";
 import { toast } from "sonner";
-import { t, tk, tRich } from "@/lib/i18n";
+import { t, tk } from "@/lib/i18n";
 
 import { AccountSettings } from "@/components/settings/AccountSettings";
 import { ChangePassword } from "@/components/settings/ChangePassword";
@@ -103,35 +92,12 @@ function SettingsRoute() {
   const navigate = useNavigate({ from: Route.fullPath });
   const { view, subview } = Route.useSearch();
   const [searchQuery, setSearchQuery] = useState('');
-  const [showAndroidManualModal, setShowAndroidManualModal] = useState(false);
 
-  const {
-    installStatus,
-    isInstalled,
-    isIOS,
-    isIOSSafari,
-    isIOSOtherBrowser,
-    showIOSGuide,
-    setShowIOSGuide,
-    promptInstall,
-  } = usePWAInstall();
+  const { installStatus, isInstalled } = usePWAInstall();
 
-  const handleInstallClick = async () => {
-    if (isInstalled) {
-      toast.info(t("Dream Pocket is already installed and running on your device."));
-      return;
-    }
-
-    const result = await promptInstall();
-    if (result === "accepted") {
-      toast.success(t("Dream Pocket installed successfully!"));
-    } else if (result === "dismissed") {
-      toast(t("Installation was cancelled"));
-    } else if (result === "already-installed") {
-      toast.info(t("Dream Pocket is already installed on your device."));
-    } else if (result === "unsupported") {
-      setShowAndroidManualModal(true);
-    }
+  const handleInstallClick = () => {
+    if (isInstalled) toast.info(t("Dream Pocket is already installed on your device."));
+    else openInstall();
   };
 
   const menuItems = [
@@ -254,154 +220,6 @@ function SettingsRoute() {
               </div>
             </div>
           </div>
-
-          {/* ========================================================================= */}
-          {/* iOS IN-APP INSTALLATION GUIDE DIALOG                                      */}
-          {/* ========================================================================= */}
-          <Dialog open={showIOSGuide} onOpenChange={setShowIOSGuide}>
-            <DialogContent className="rounded-[1.75rem] border-0 bg-card p-6 shadow-[0_24px_60px_-16px_rgb(0_0_0/0.28)] sm:max-w-md">
-              <DialogHeader className="space-y-1.5 pb-2 text-left">
-                <div className="flex items-center gap-3">
-                  <div className="grid size-11 shrink-0 place-items-center rounded-[12px] bg-primary text-primary-foreground">
-                    <Smartphone className="size-[21px] stroke-[2]" />
-                  </div>
-                  <div>
-                    <DialogTitle className="font-display text-[19px] font-semibold tracking-tight">{t("Install Dream Pocket")}</DialogTitle>
-                    <DialogDescription className="mt-0.5 text-[13px] leading-snug text-muted-foreground">
-                      {t("Follow these steps to add Dream Pocket to your iPhone or iPad Home Screen.")}
-                    </DialogDescription>
-                  </div>
-                </div>
-              </DialogHeader>
-
-              {/* Warning notice if opened in third-party browser on iOS */}
-              {isIOSOtherBrowser && (
-                <div className="flex items-start gap-2.5 rounded-2xl bg-[#ff9500]/10 p-3.5">
-                  <Info className="mt-0.5 size-5 shrink-0 text-[#c96f00] dark:text-[#ff9f0a]" />
-                  <div className="text-[13px] leading-relaxed text-foreground/85">
-                    {tRich("<b>Safari Recommended:</b> You are currently using a third-party browser. For the best installation experience, please open <u>dreampocket.app</u> directly in Apple Safari.", {
-                      b: (c) => <strong>{c}</strong>,
-                      u: (c) => <span className="font-semibold underline">{c}</span>,
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Step by step cards */}
-              <div className="stagger flex flex-col gap-2 py-1">
-                {/* Step 1 */}
-                <div className="flex items-start gap-3.5 rounded-2xl bg-secondary/60 p-3.5 dark:bg-white/5">
-                  <div className="num mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-primary text-[12px] font-semibold text-primary-foreground">
-                    1
-                  </div>
-                  <div className="text-[15px] leading-snug text-foreground">
-                    {tRich("Open Dream Pocket in <b>Safari</b> and tap the <chip>Share</chip> button on the bottom bar.", {
-                      b: (c) => <strong>{c}</strong>,
-                      chip: (c) => (
-                        <span className="mx-0.5 inline-flex items-center gap-1 rounded-md bg-card px-1.5 py-0.5 align-middle font-medium text-primary shadow-[0_0_0_1px_var(--border)]">
-                          <Share className="size-3.5" /> {c}
-                        </span>
-                      ),
-                    })}
-                  </div>
-                </div>
-
-                {/* Step 2 */}
-                <div className="flex items-start gap-3.5 rounded-2xl bg-secondary/60 p-3.5 dark:bg-white/5">
-                  <div className="num mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-primary text-[12px] font-semibold text-primary-foreground">
-                    2
-                  </div>
-                  <div className="text-[15px] leading-snug text-foreground">
-                    {tRich("Scroll down the menu list and tap <chip>Add to Home Screen</chip>.", {
-                      chip: (c) => (
-                        <span className="mx-0.5 inline-flex items-center gap-1 rounded-md bg-card px-1.5 py-0.5 align-middle font-medium text-primary shadow-[0_0_0_1px_var(--border)]">
-                          <PlusSquare className="size-3.5" /> {c}
-                        </span>
-                      ),
-                    })}
-                  </div>
-                </div>
-
-                {/* Step 3 */}
-                <div className="flex items-start gap-3.5 rounded-2xl bg-secondary/60 p-3.5 dark:bg-white/5">
-                  <div className="num mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-primary text-[12px] font-semibold text-primary-foreground">
-                    3
-                  </div>
-                  <div className="text-[15px] leading-snug text-foreground">
-                    <span>{tRich("Confirm by tapping <b>Add</b> in the top right corner. Dream Pocket is now installed on your Home Screen!", { b: (c) => <strong>{c}</strong> })}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex justify-end pt-2">
-                <Button
-                  onClick={() => setShowIOSGuide(false)}
-                  className="h-12 w-full rounded-full bg-primary px-7 text-[16px] font-semibold text-primary-foreground shadow-none hover:bg-primary/90 hover:shadow-none hover:brightness-100 active:scale-[0.98] sm:w-auto"
-                >
-                  {t("Got It")}
-                </Button>
-              </div>
-            </DialogContent>
-          </Dialog>
-
-          {/* ========================================================================= */}
-          {/* ANDROID / CHROME MANUAL INSTALLATION MODAL (Fallback when prompt omitted) */}
-          {/* ========================================================================= */}
-          <Dialog open={showAndroidManualModal} onOpenChange={setShowAndroidManualModal}>
-            <DialogContent className="rounded-[1.75rem] border-0 bg-card p-6 shadow-[0_24px_60px_-16px_rgb(0_0_0/0.28)] sm:max-w-md">
-              <DialogHeader className="space-y-1.5 pb-2 text-left">
-                <div className="flex items-center gap-3">
-                  <div className="grid size-11 shrink-0 place-items-center rounded-[12px] bg-primary text-primary-foreground">
-                    <Download className="size-[21px] stroke-[2]" />
-                  </div>
-                  <div>
-                    <DialogTitle className="font-display text-[19px] font-semibold tracking-tight">{t("Install Dream Pocket")}</DialogTitle>
-                    <DialogDescription className="mt-0.5 text-[13px] leading-snug text-muted-foreground">
-                      {t("Install directly from your browser menu")}
-                    </DialogDescription>
-                  </div>
-                </div>
-              </DialogHeader>
-
-              <div className="stagger flex flex-col gap-2 py-1">
-                <div className="flex items-start gap-3.5 rounded-2xl bg-secondary/60 p-3.5 dark:bg-white/5">
-                  <div className="num mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-primary text-[12px] font-semibold text-primary-foreground">
-                    1
-                  </div>
-                  <p className="text-[15px] leading-snug text-foreground">
-                    {tRich("Tap the <b>three dots menu (⋮)</b> in the top right or bottom corner of your browser.", { b: (c) => <strong>{c}</strong> })}
-                  </p>
-                </div>
-
-                <div className="flex items-start gap-3.5 rounded-2xl bg-secondary/60 p-3.5 dark:bg-white/5">
-                  <div className="num mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-primary text-[12px] font-semibold text-primary-foreground">
-                    2
-                  </div>
-                  <p className="text-[15px] leading-snug text-foreground">
-                    {tRich("Select <b>\"Install app\"</b> or <b>\"Add to Home screen\"</b>.", { b: (c) => <strong>{c}</strong> })}
-                  </p>
-                </div>
-
-                <div className="flex items-start gap-3.5 rounded-2xl bg-secondary/60 p-3.5 dark:bg-white/5">
-                  <div className="num mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-primary text-[12px] font-semibold text-primary-foreground">
-                    3
-                  </div>
-                  <p className="text-[15px] leading-snug text-foreground">
-                    {tRich("Confirm <b>Install</b> to add Dream Pocket to your phone's app drawer.", { b: (c) => <strong>{c}</strong> })}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex justify-end pt-2">
-                <Button
-                  onClick={() => setShowAndroidManualModal(false)}
-                  className="h-12 w-full rounded-full bg-primary px-7 text-[16px] font-semibold text-primary-foreground shadow-none hover:bg-primary/90 hover:shadow-none hover:brightness-100 active:scale-[0.98] sm:w-auto"
-                >
-                  {t("Understood")}
-                </Button>
-              </div>
-            </DialogContent>
-          </Dialog>
         </>
       );
     }

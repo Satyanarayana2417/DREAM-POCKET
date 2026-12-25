@@ -18,6 +18,16 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "2.10.0",
+    date: "2026-12-25",
+    items: [
+      tk("Money insights from your own spending: alerts, saving ideas and a full monthly report"),
+      tk("Every notification opens on its own page with the full message"),
+      tk("Choose which insights you get, and set quiet hours, in Settings > Notifications"),
+      tk("Clear steps to install Dream Pocket on iPhone and Android"),
+    ],
+  },
+  {
     version: "2.9.0",
     date: "2026-12-22",
     items: [

@@ -4,4 +4,4 @@
  * write /version.json, which api/cron/notify.ts compares with each user's `appVersion` to send
  * the "new version" notice and reminders.
  */
-export const APP_VERSION = "2.9.0";
+export const APP_VERSION = "2.10.0";

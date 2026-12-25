@@ -10,11 +10,13 @@ import path from "node:path";
 import { generateKeyPairSync } from "node:crypto";
 import { AUTH, FS, PROJECT } from "./helpers.mts";
 
-export async function loadFamilyPush() {
+/** Another handler with the same sign-in check, e.g. loadApi("api/cron/notify.ts"). `pushes` = what went to FCM. */
+export const pushes: any[] = [];
+export async function loadApi(file: string) {
   const must = (cond: unknown, msg: string) => {
     if (!cond) throw new Error(msg);
   };
-  const src = fs.readFileSync("api/family-push.ts", "utf8");
+  const src = fs.readFileSync(file, "utf8");
   const marker = "async function verifyIdToken(token: string): Promise<string | null> {";
   must(src.includes(marker), "verifyIdToken not found");
   const patched = src.replace(
@@ -24,9 +26,9 @@ export async function loadFamilyPush() {
   }
   async function verifyIdTokenReal(token: string): Promise<string | null> {`,
   );
-  const tmp = path.join(os.tmpdir(), `family-push-under-test-${Date.now()}.ts`);
+  const tmp = path.join(os.tmpdir(), `${path.basename(file, ".ts")}-under-test-${process.pid}-${Date.now()}.ts`);
   fs.writeFileSync(tmp, patched);
-  const { POST } = (await import(`file:///${tmp.replace(/\\/g, "/")}`)) as { POST: (r: Request) => Promise<Response> };
+  const { POST, GET } = (await import(`file:///${tmp.replace(/\\/g, "/")}`)) as Record<"POST" | "GET", (r: Request) => Promise<Response>>;
 
   const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   process.env.FIREBASE_SERVICE_ACCOUNT = JSON.stringify({
@@ -39,10 +41,14 @@ export async function loadFamilyPush() {
     let url = String(typeof input === "string" ? input : input.url);
     const admin = { ...(init.headers ?? {}), authorization: "Bearer owner" };
     if (url.startsWith("https://oauth2.googleapis.com/token")) return new Response(JSON.stringify({ access_token: "owner" }));
-    if (url.startsWith("https://fcm.googleapis.com/")) return new Response("{}");
+    if (url.startsWith("https://fcm.googleapis.com/")) {
+      pushes.push(JSON.parse(String(init.body)).message);
+      return new Response("{}");
+    }
     if (url.startsWith("https://firestore.googleapis.com/v1/")) return realFetch(url.replace("https://firestore.googleapis.com", FS), { ...init, headers: admin });
     if (url.startsWith("https://identitytoolkit.googleapis.com/v1/")) return realFetch(url.replace("https://identitytoolkit.googleapis.com", `${AUTH}/identitytoolkit.googleapis.com`), { ...init, headers: admin });
     return realFetch(input, init);
   }) as typeof fetch;
-  return { POST, realFetch, cleanup: () => fs.rmSync(tmp, { force: true }) };
+  return { POST: POST!, GET: GET!, realFetch, cleanup: () => fs.rmSync(tmp, { force: true }) };
 }
+export const loadFamilyPush = () => loadApi("api/family-push.ts");

@@ -9,8 +9,24 @@ export interface AppNotification {
   type: "expense" | "income" | "family" | "system";
   createdAt: string;
   read: boolean;
+  /** Page in the app this is about (opened by the device notification and by the action button). */
   route?: string;
   data?: any;
+  /*
+   * Optional details, shown on the notification's own page. Older notifications have none of them
+   * and show title + body. Text format: blank line = paragraph, "## " = heading, "- " = bullet,
+   * **bold**. Never HTML.
+   */
+  fullMessage?: string;
+  /** Picture: a file of the app ("/notif/…") or an https address. */
+  imageUrl?: string;
+  figures?: { label: string; value: string; tone?: "good" | "bad" }[];
+  /** Text on the action button (else it is named after the page it opens). */
+  actionLabel?: string;
+  /** Website to open with the action button (https only); used when there is no `route`. */
+  actionUrl?: string;
+  /** More websites (https only). */
+  links?: { label: string; url: string }[];
 }
 
 // Add a notification to history
@@ -56,6 +72,15 @@ export function subscribeToNotifications(uid: string, callback: (notifications: 
     });
     callback(notifications);
   });
+}
+
+/** One notification, live. null = not there (deleted, or in the Recycle Bin). */
+export function subscribeToNotification(uid: string, id: string, callback: (n: AppNotification | null) => void, onError: () => void) {
+  return onSnapshot(
+    doc(firebaseDb(), `users/${uid}/notifications`, id),
+    (snap) => callback(snap.exists() ? ({ ...snap.data(), id: snap.id } as AppNotification) : null),
+    onError,
+  );
 }
 
 export async function markNotificationAsRead(uid: string, notificationId: string) {

@@ -199,8 +199,23 @@ async function createInboxOnce(base: string, token: string, to: string, id: stri
   return res.ok; // 409 = already sent
 }
 
+/** The person switched off all or family pushes, or it is inside their quiet hours (India time). */
+function pushMuted(prefs: Json | undefined): boolean {
+  if (prefs?.enabled === false || prefs?.family === false) return true;
+  const q = prefs?.quietHours;
+  if (!q?.enabled || !q.start || !q.end) return false;
+  const d = new Date(Date.now() + 5.5 * 3600 * 1000);
+  const now = d.getUTCHours() * 60 + d.getUTCMinutes();
+  const min = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
+  const [a, b] = [min(String(q.start)), min(String(q.end))];
+  return a <= b ? now >= a && now < b : now >= a || now < b;
+}
+
 /** Push to every device of one user, once per device (newest save wins). Returns pushes sent. */
 async function pushTo(project: string, base: string, token: string, to: string, note: { title: string; body: string; route: string }) {
+  // The note itself is already in the person's list; only the push follows these settings.
+  const person = (await (await fetch(`${base}/users/${encodeURIComponent(to)}?mask.fieldPaths=notificationPrefs`, { headers: { authorization: `Bearer ${token}` } })).json()) as Json;
+  if (pushMuted(val(person.fields?.notificationPrefs))) return 0;
   const list = (await (await fetch(`${base}/users/${encodeURIComponent(to)}/fcmTokens?pageSize=50`, { headers: { authorization: `Bearer ${token}` } })).json()) as Json;
   let sent = 0;
   const docs = [...(list.documents ?? [])].sort((a: Json, b: Json) =>

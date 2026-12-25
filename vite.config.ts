@@ -48,6 +48,8 @@ export default defineConfig({
           { src: 'maskable-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
           { src: 'maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
+        // Lets the site see that its own app is already installed (navigator.getInstalledRelatedApps).
+        related_applications: [{ platform: 'webapp', url: 'https://dream-pocket.vercel.app/manifest.webmanifest' }],
         // Made by e2e/emu/store-shots.mts (sample data on the emulators).
         screenshots: [
           { src: 'screenshots/home.webp', sizes: '800x1600', type: 'image/webp', form_factor: 'narrow', label: 'Home: this month at a glance' },

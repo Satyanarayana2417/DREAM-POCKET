@@ -1019,7 +1019,7 @@ export function ExpenseForm({
       {/* CATEGORY PICKER POPUP DIALOG                                              */}
       {/* ========================================================================= */}
       <Dialog open={showCategoryDialog} onOpenChange={setShowCategoryDialog}>
-        <DialogContent className="w-[94vw] max-w-lg rounded-[1.75rem] border-0 bg-background p-5 sm:p-6">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] w-[94vw] max-w-lg overflow-y-auto rounded-[1.75rem] border-0 bg-background p-5 sm:p-6">
           <DialogHeader className="text-left">
             <DialogTitle className="text-[22px] font-semibold tracking-tight">{t("Select Category")}</DialogTitle>
             <DialogDescription className="text-[13px] text-muted-foreground">
@@ -1040,7 +1040,7 @@ export function ExpenseForm({
           </div>
 
           {/* Category tiles */}
-          <div className="stagger grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-[50vh] overflow-y-auto mt-2 p-1">
+          <div className={`stagger grid grid-cols-3 sm:grid-cols-4 gap-2 overflow-y-auto mt-2 p-1 ${showCustomInput || selectedCategory === "Other" ? "max-h-[36dvh]" : "max-h-[50dvh]"}`}>
             {filteredCategories.map((c) => {
               const Icon = c.icon;
               const isSelected = selectedCategory === c.name;
@@ -1094,7 +1094,7 @@ export function ExpenseForm({
                   type="text"
                   placeholder={t("e.g. Subscriptions, Pet Care")}
                   {...form.register("customCategory")}
-                  className="h-11 min-w-0 flex-1 rounded-xl border border-input bg-card px-3.5 text-[15px] outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-muted-foreground/60 focus:border-primary focus:ring-4 focus:ring-primary/15"
+                  className="h-11 w-full min-w-0 flex-1 rounded-xl border border-input bg-card px-3.5 text-[15px] outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-muted-foreground/60 focus:border-primary focus:ring-4 focus:ring-primary/15"
                 />
                 <button
                   type="button"

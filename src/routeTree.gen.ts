@@ -33,6 +33,7 @@ import { Route as ExpenseIdRouteImport } from './routes/expense.$id'
 import { Route as FamilyBudgetIndexRouteImport } from './routes/family-budget/index'
 import { Route as FamilyBudgetFamilyIdRouteImport } from './routes/family-budget/$familyId'
 import { Route as JoinCodeRouteImport } from './routes/join.$code'
+import { Route as NotificationsIdRouteImport } from './routes/notifications_.$id'
 import { Route as FamilyBudgetFamilyIdMemberMemberIdRouteImport } from './routes/family-budget_.$familyId_.member.$memberId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -155,6 +156,11 @@ const JoinCodeRoute = JoinCodeRouteImport.update({
   path: '/join/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NotificationsIdRoute = NotificationsIdRouteImport.update({
+  id: '/notifications_/$id',
+  path: '/notifications/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FamilyBudgetFamilyIdMemberMemberIdRoute =
   FamilyBudgetFamilyIdMemberMemberIdRouteImport.update({
     id: '/family-budget_/$familyId_/member/$memberId',
@@ -186,6 +192,7 @@ export interface FileRoutesByFullPath {
   '/expense/$id': typeof ExpenseIdRoute
   '/family-budget/$familyId': typeof FamilyBudgetFamilyIdRoute
   '/join/$code': typeof JoinCodeRoute
+  '/notifications/$id': typeof NotificationsIdRoute
   '/family-budget/': typeof FamilyBudgetIndexRoute
   '/family-budget/$familyId/member/$memberId': typeof FamilyBudgetFamilyIdMemberMemberIdRoute
 }
@@ -213,6 +220,7 @@ export interface FileRoutesByTo {
   '/expense/$id': typeof ExpenseIdRoute
   '/family-budget/$familyId': typeof FamilyBudgetFamilyIdRoute
   '/join/$code': typeof JoinCodeRoute
+  '/notifications/$id': typeof NotificationsIdRoute
   '/family-budget': typeof FamilyBudgetIndexRoute
   '/family-budget/$familyId/member/$memberId': typeof FamilyBudgetFamilyIdMemberMemberIdRoute
 }
@@ -241,6 +249,7 @@ export interface FileRoutesById {
   '/expense/$id': typeof ExpenseIdRoute
   '/family-budget/$familyId': typeof FamilyBudgetFamilyIdRoute
   '/join/$code': typeof JoinCodeRoute
+  '/notifications_/$id': typeof NotificationsIdRoute
   '/family-budget/': typeof FamilyBudgetIndexRoute
   '/family-budget_/$familyId_/member/$memberId': typeof FamilyBudgetFamilyIdMemberMemberIdRoute
 }
@@ -270,6 +279,7 @@ export interface FileRouteTypes {
     | '/expense/$id'
     | '/family-budget/$familyId'
     | '/join/$code'
+    | '/notifications/$id'
     | '/family-budget/'
     | '/family-budget/$familyId/member/$memberId'
   fileRoutesByTo: FileRoutesByTo
@@ -297,6 +307,7 @@ export interface FileRouteTypes {
     | '/expense/$id'
     | '/family-budget/$familyId'
     | '/join/$code'
+    | '/notifications/$id'
     | '/family-budget'
     | '/family-budget/$familyId/member/$memberId'
   id:
@@ -324,6 +335,7 @@ export interface FileRouteTypes {
     | '/expense/$id'
     | '/family-budget/$familyId'
     | '/join/$code'
+    | '/notifications_/$id'
     | '/family-budget/'
     | '/family-budget_/$familyId_/member/$memberId'
   fileRoutesById: FileRoutesById
@@ -352,6 +364,7 @@ export interface RootRouteChildren {
   ExpenseIdRoute: typeof ExpenseIdRoute
   FamilyBudgetFamilyIdRoute: typeof FamilyBudgetFamilyIdRoute
   JoinCodeRoute: typeof JoinCodeRoute
+  NotificationsIdRoute: typeof NotificationsIdRoute
   FamilyBudgetIndexRoute: typeof FamilyBudgetIndexRoute
   FamilyBudgetFamilyIdMemberMemberIdRoute: typeof FamilyBudgetFamilyIdMemberMemberIdRoute
 }
@@ -526,6 +539,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof JoinCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/notifications_/$id': {
+      id: '/notifications_/$id'
+      path: '/notifications/$id'
+      fullPath: '/notifications/$id'
+      preLoaderRoute: typeof NotificationsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/family-budget_/$familyId_/member/$memberId': {
       id: '/family-budget_/$familyId_/member/$memberId'
       path: '/family-budget/$familyId/member/$memberId'
@@ -560,6 +580,7 @@ const rootRouteChildren: RootRouteChildren = {
   ExpenseIdRoute: ExpenseIdRoute,
   FamilyBudgetFamilyIdRoute: FamilyBudgetFamilyIdRoute,
   JoinCodeRoute: JoinCodeRoute,
+  NotificationsIdRoute: NotificationsIdRoute,
   FamilyBudgetIndexRoute: FamilyBudgetIndexRoute,
   FamilyBudgetFamilyIdMemberMemberIdRoute:
     FamilyBudgetFamilyIdMemberMemberIdRoute,

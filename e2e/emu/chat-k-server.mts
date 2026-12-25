@@ -10,7 +10,7 @@ import fs from "node:fs";
 import { getApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
 import { AUTH, FS, PROJECT, checker, person, resetEmulators } from "./helpers.mts";
-import { loadFamilyPush } from "./api-under-test.mts";
+import { loadFamilyPush, pushes } from "./api-under-test.mts";
 
 const must = (cond: unknown, msg: string) => {
   if (!cond) throw new Error(msg);
@@ -148,8 +148,16 @@ await check("joined (by link): chat message + a note for every other member", as
   await put(`families/G/members/${E.uid}`, { userId: E.uid, role: "member", status: "active", joinedAt: ts(0), joinedVia: "link", inviteCode: "CODEGabcdefgh" });
   const counts = await Promise.all([A, B, C, D].map((p) => notes(p.uid)));
   const own = await notes(E.uid);
+  // Own settings decide the push only: Asha none set, Bala family off, Chitra quiet hours now, Dev all off.
+  const prefs: [string, object | null][] = [[A.uid, null], [B.uid, { family: false }], [C.uid, { quietHours: { enabled: true, start: "00:00", end: "23:59" } }], [D.uid, { enabled: false }]];
+  for (const [uid, p] of prefs) {
+    await put(`users/${uid}/fcmTokens/t-${uid}`, { token: `t-${uid}` });
+    if (p) await put(`users/${uid}?updateMask.fieldPaths=notificationPrefs`, { notificationPrefs: p });
+  }
+  pushes.length = 0;
   const r = await call("Esha", { type: "joined", familyId: "G" });
   must(r.status === 200, `status ${r.status}`);
+  must(pushes.length === 1 && pushes[0].token === `t-${A.uid}`, `pushed to ${pushes.map((x) => x.token)}`);
   const ev = (await events("G")).find((e: any) => e.type === "joined" && e.user === E.uid);
   must(ev && ev.via === "link", `event ${JSON.stringify(ev)}`);
   const after = await Promise.all([A, B, C, D].map((p) => notes(p.uid)));

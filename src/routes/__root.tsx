@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
 } from "@tanstack/react-router";
 import { AuthProvider } from "../lib/auth";
 import { PWAPrompt } from "../components/PWAPrompt";
@@ -14,6 +15,9 @@ import { MotionEffects } from "../components/MotionEffects";
 import { MoneyAnimationLayer } from "../components/MoneyAnimation";
 import { LaunchIntro } from "../components/LaunchIntro";
 import { Toaster } from "../components/ui/sonner";
+import { DesktopGate } from "../components/DesktopGate";
+import { InstallExperience } from "../components/install/InstallExperience";
+import { DESKTOP_APP_ENABLED, isDesktop } from "../lib/device";
 import { I18nProvider, LanguageRemount, t } from "../lib/i18n";
 
 function NotFoundComponent() {
@@ -85,7 +89,22 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorComponent,
 });
 
+/** Legal pages stay readable on a computer (sign-in providers and app stores link to them). */
+const DESKTOP_PAGES = /^\/(privacy|terms)\/?$/;
+
 function RootComponent() {
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  // Computers: "Dream Pocket is a phone app" instead of the app (src/lib/device.ts turns it off).
+  if (isDesktop && !DESKTOP_APP_ENABLED && !DESKTOP_PAGES.test(path)) {
+    return (
+      <I18nProvider>
+        <ThemeProvider defaultTheme="light" storageKey="expense-harmony-theme">
+          <DesktopGate />
+          <Toaster />
+        </ThemeProvider>
+      </I18nProvider>
+    );
+  }
   return (
     <I18nProvider>
       <ThemeProvider defaultTheme="light" storageKey="expense-harmony-theme">
@@ -94,6 +113,7 @@ function RootComponent() {
             <LanguageRemount>
               <Outlet />
               <PWAPrompt />
+              <InstallExperience />
             </LanguageRemount>
             <StatusBarColor />
             <MotionEffects />

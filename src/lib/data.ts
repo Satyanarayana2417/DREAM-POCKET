@@ -173,7 +173,33 @@ export async function createExpense(userId: string, input: ExpenseInput) {
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
+  queueMoneyCheck();
   return ref.id;
+}
+
+/**
+ * After a saved expense or budget the server checks the user's own budget limits and unusual
+ * amounts at once (api/cron/notify.ts POST). Saves close together make one check; best effort,
+ * the scheduled runs check the budget again anyway.
+ */
+let moneyCheck: ReturnType<typeof setTimeout> | null = null;
+function runMoneyCheck() {
+  if (!moneyCheck) return;
+  clearTimeout(moneyCheck);
+  moneyCheck = null;
+  void (async () => {
+    const token = await firebaseAuth().currentUser?.getIdToken();
+    if (token) await fetch("/api/cron/notify", { method: "POST", headers: { authorization: `Bearer ${token}` }, keepalive: true });
+  })().catch(() => {});
+}
+let moneyCheckHooked = false;
+function queueMoneyCheck() {
+  if (!moneyCheckHooked && typeof document !== "undefined") {
+    moneyCheckHooked = true;
+    document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && runMoneyCheck());
+  }
+  if (moneyCheck) clearTimeout(moneyCheck);
+  moneyCheck = setTimeout(runMoneyCheck, 6000);
 }
 
 export async function saveExpense(id: string, input: ExpenseInput) {
@@ -183,6 +209,7 @@ export async function saveExpense(id: string, input: ExpenseInput) {
     imageUrl: input.imageUrl ?? null,
     updatedAt: serverTimestamp(),
   });
+  queueMoneyCheck();
 }
 
 export async function removeExpense(id: string) {
@@ -215,6 +242,7 @@ export async function saveBudget(userId: string, month: string, amount: number) 
     },
     { merge: true },
   );
+  queueMoneyCheck();
   return id;
 }
 
