@@ -1,19 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
 import { useUnreadCount } from "@/lib/notificationHistory";
-import { fetchExpenses, fetchIncomes, saveIncome, removeIncome } from "@/lib/data";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { playMoneyAnimation } from "@/components/MoneyAnimation";
+import { fetchExpenses, fetchIncomes } from "@/lib/data";
 import {
   incomeStatus,
   categoryTotals,
@@ -62,7 +51,6 @@ import {
   Bell,
   Sparkles,
   BarChart3,
-  Trash2,
 } from "lucide-react";
 import {
   PieChart,
@@ -86,13 +74,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { toast } from "sonner";
 import { dateLocale, formatDate, t, tCategory, tRich, tk } from "@/lib/i18n";
-import { friendlyError } from "@/lib/net-errors";
 
 export const Route = createFileRoute("/")({
   component: Index,
@@ -212,7 +194,6 @@ function getCategoryIconAndStyle(category: string, title?: string) {
 function Index() {
   const { user, profile } = useAuth();
   const unreadCount = useUnreadCount(user?.uid);
-  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const name = profile?.username?.split(" ")[0] || t("User");
   const hour = new Date().getHours();
@@ -221,10 +202,6 @@ function Index() {
   const [selectedMonth, setSelectedMonth] = useState(currentMonthKey());
   const [selectedExpense, setSelectedExpense] = useState<Expense | null>(null);
   const [showBalance, setShowBalance] = useState(true);
-
-  const [isIncomeModalOpen, setIsIncomeModalOpen] = useState(false);
-  const [incomeInput, setIncomeInput] = useState("");
-  const [isDeleteIncomeOpen, setIsDeleteIncomeOpen] = useState(false);
 
   const joinDate = (profile as any)?.createdAt
     ? new Date((profile as any).createdAt.seconds * 1000)
@@ -241,46 +218,6 @@ function Index() {
     queryFn: () => fetchIncomes(user!.uid),
     enabled: !!user,
   });
-
-  const incomeMutation = useMutation({
-    mutationFn: async (amount: number) => {
-      await saveIncome(user!.uid, monthKey, amount);
-    },
-    onSuccess: (_data, amount) => {
-      queryClient.invalidateQueries({ queryKey: ["incomes"] });
-      setIsIncomeModalOpen(false);
-      toast.success(t("Income updated successfully"));
-      playMoneyAnimation({ type: "income", amount });
-    },
-    onError: (error) => {
-      toast.error(friendlyError(error, t("Failed to update income")));
-    },
-  });
-
-  const deleteIncomeMutation = useMutation({
-    mutationFn: async () => {
-      await removeIncome(user!.uid, monthKey);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["incomes"] });
-      setIsDeleteIncomeOpen(false);
-      setIsIncomeModalOpen(false);
-      setIncomeInput("");
-      toast.success(t("Income deleted"));
-    },
-    onError: (error) => {
-      toast.error(friendlyError(error, t("Failed to delete income")));
-    },
-  });
-
-  const handleSaveIncome = () => {
-    const amount = Number(incomeInput);
-    if (!isNaN(amount) && amount >= 0) {
-      incomeMutation.mutate(amount);
-    } else {
-      toast.error(t("Please enter a valid amount"));
-    }
-  };
 
   const monthKey = selectedMonth; // e.g. "2026-10"
   const monthName = monthLabel(monthKey);
@@ -577,19 +514,12 @@ function Index() {
                 </span>
                 <span className="text-center text-[11.5px] font-medium leading-tight">{t("Add Expense")}</span>
               </Link>
-              <button
-                type="button"
-                onClick={() => {
-                  setIncomeInput(currentIncome > 0 ? String(currentIncome) : "");
-                  setIsIncomeModalOpen(true);
-                }}
-                className="group flex cursor-pointer flex-col items-center gap-2 active:scale-95"
-              >
+              <Link to="/add-income" search={{ month: monthKey }} className="group flex flex-col items-center gap-2 active:scale-95">
                 <span className="grid size-12 place-items-center rounded-full bg-[#dcfce7] text-[#16a34a] dark:bg-[#16a34a]/15">
                   <ArrowUpRight className="size-5" />
                 </span>
                 <span className="text-center text-[11.5px] font-medium leading-tight">{t("Add Income")}</span>
-              </button>
+              </Link>
               <Link to="/budget" className="group flex flex-col items-center gap-2 active:scale-95">
                 <span className="grid size-12 place-items-center rounded-full bg-[#ffedd5] text-[#ea580c] dark:bg-[#ea580c]/15">
                   <Target className="size-5" />
@@ -1057,19 +987,12 @@ function Index() {
                     </span>
                     <span className="text-[15px] font-medium">{t("Add Expense")}</span>
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIncomeInput(currentIncome > 0 ? String(currentIncome) : "");
-                      setIsIncomeModalOpen(true);
-                    }}
-                    className="group flex cursor-pointer flex-col items-center gap-3"
-                  >
+                  <Link to="/add-income" search={{ month: monthKey }} className="group flex flex-col items-center gap-3">
                     <span className="grid size-14 place-items-center rounded-full bg-[#dcfce7] text-[#16a34a] transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:-translate-y-1 group-hover:scale-105 dark:bg-[#16a34a]/15">
                       <ArrowUpRight className="size-6" />
                     </span>
                     <span className="text-[15px] font-medium">{t("Add Income")}</span>
-                  </button>
+                  </Link>
                   <Link to="/budget" className="group flex flex-col items-center gap-3">
                     <span className="grid size-14 place-items-center rounded-full bg-[#ffedd5] text-[#ea580c] transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:-translate-y-1 group-hover:scale-105 dark:bg-[#ea580c]/15">
                       <Target className="size-6" />
@@ -1282,83 +1205,6 @@ function Index() {
         open={!!selectedExpense}
         onOpenChange={(open) => !open && setSelectedExpense(null)}
       />
-
-      <Dialog open={isIncomeModalOpen} onOpenChange={setIsIncomeModalOpen}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>{currentIncome > 0 ? t("Edit Monthly Income") : t("Add Monthly Income")}</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="space-y-1.5">
-              <Label className="text-muted-foreground font-normal">{t("Month")}</Label>
-              <div className="font-semibold text-lg">{monthName}</div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="income" className="font-semibold">
-                {t("Monthly Income")}
-              </Label>
-              <div className="relative">
-                <span className="absolute left-3 top-2.5 text-muted-foreground">₹</span>
-                <Input
-                  id="income"
-                  type="number"
-                  placeholder="0"
-                  className="pl-7 text-lg font-display"
-                  value={incomeInput}
-                  onChange={(e) => setIncomeInput(e.target.value)}
-                />
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center justify-end gap-3 mt-4">
-            {currentIncome > 0 && (
-              <Button
-                variant="ghost"
-                onClick={() => setIsDeleteIncomeOpen(true)}
-                disabled={deleteIncomeMutation.isPending || incomeMutation.isPending}
-                className="mr-auto gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
-              >
-                <Trash2 className="size-4" />
-                {t("Delete")}
-              </Button>
-            )}
-            <Button variant="outline" onClick={() => setIsIncomeModalOpen(false)}>
-              {t("Cancel")}
-            </Button>
-            <Button
-              onClick={handleSaveIncome}
-              disabled={incomeMutation.isPending}
-              className="bg-primary text-primary-foreground hover:bg-primary/90"
-            >
-              {incomeMutation.isPending ? t("Saving...") : t("Save")}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <AlertDialog open={isDeleteIncomeOpen} onOpenChange={setIsDeleteIncomeOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("Delete income for {month}?", { month: monthName })}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("This removes your {amount} income for {month}. Your expenses are not affected. You can add the income again anytime.", { amount: formatINR(currentIncome), month: monthName })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteIncomeMutation.isPending}>{t("Cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={(e) => {
-                e.preventDefault();
-                deleteIncomeMutation.mutate();
-              }}
-              disabled={deleteIncomeMutation.isPending}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              {deleteIncomeMutation.isPending ? t("Deleting...") : t("Delete")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </AppShell>
   );
 }

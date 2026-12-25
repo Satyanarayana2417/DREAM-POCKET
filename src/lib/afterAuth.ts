@@ -6,6 +6,28 @@ const JOIN_KEY = "dp-join-code";
 /** Pages that send the person on after sign-in. */
 const AUTH_PAGES = ["/login", "/signup", "/verify-email"];
 
+/** A shared group chat link opened while signed out: opened again after sign-in. */
+const CHAT_KEY = "dp-open-chat";
+const CHAT_PATH = /^\/family-budget\/[A-Za-z0-9]{1,40}$/;
+
+export function rememberChatLink(path: string) {
+  try {
+    if (CHAT_PATH.test(path)) localStorage.setItem(CHAT_KEY, path);
+  } catch {
+    /* private mode */
+  }
+}
+
+function pendingChat(): string | null {
+  try {
+    const path = localStorage.getItem(CHAT_KEY);
+    localStorage.removeItem(CHAT_KEY);
+    return path && CHAT_PATH.test(path) ? path : null;
+  } catch {
+    return null;
+  }
+}
+
 function pendingJoinCode(): string | null {
   try {
     const code = localStorage.getItem(JOIN_KEY);
@@ -28,6 +50,8 @@ export function goAfterAuth(navigate: ReturnType<typeof useNavigate>, needsVerif
     return;
   }
   const code = pendingJoinCode();
+  const chat = code ? null : pendingChat();
   if (code) navigate({ to: "/join/$code", params: { code }, replace: true });
+  else if (chat) navigate({ to: "/family-budget/$familyId", params: { familyId: chat.split("/")[2]! }, replace: true });
   else navigate({ to: "/", replace: true });
 }

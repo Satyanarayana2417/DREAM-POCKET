@@ -37,7 +37,7 @@ import { AddFamilyExpenseDialog } from "@/components/AddFamilyExpenseDialog";
 import { FamilyExpenseDetailsDialog } from "@/components/FamilyExpenseDetailsDialog";
 import { BackButton } from "@/components/BackButton";
 import { historyCutoff, historyLimited, visibleExpenses } from "@/lib/family-history";
-import { buildChatShareText, shareChatOnWhatsApp } from "@/lib/chat-share";
+import { shareChatLink } from "@/lib/chat-share";
 import { canDo } from "@/lib/group-perms";
 import type { FamilyEvent } from "@/lib/expense-utils";
 import {
@@ -378,7 +378,10 @@ function FamilyDetailsRoute() {
   if (!family) {
     return (
       <AppShell>
-        <div className="fade-in py-12 text-center text-destructive">{t("Family not found.")}</div>
+        <div className="fade-in mx-auto max-w-[340px] py-12 text-center">
+          <p className="text-[17px] font-semibold">{t("Family not found.")}</p>
+          <p className="mt-2 text-[14.5px] leading-relaxed text-muted-foreground">{t("If someone shared this chat with you, you may not be in the group yet. Ask the group admin for an invite link.")}</p>
+        </div>
       </AppShell>
     );
   }
@@ -719,14 +722,12 @@ function FamilyDetailsRoute() {
             </SheetContent>
           </Sheet>
 
-          {/* Share the whole chat on WhatsApp (the invite link is in the ⋮ menu) */}
+          {/* Share a link that opens this chat (the invite link for new people is in the ⋮ menu) */}
           <button
             type="button"
             onClick={() => {
-              void shareChatOnWhatsApp(
-                buildChatShareText({ groupName: family.familyName, expenses, nameOf: (uid) => (uid === user?.uid ? t("You") : memberName(uid)), travelWeeks: travelOn ? weekDocs : undefined }),
-                family.familyName,
-              ).catch(() => {});
+              // Earlier versions shared the whole chat as text (buildChatShareText); now the chat link (founder 2026-12-25).
+              shareChatLink(familyId, family.familyName);
             }}
             aria-label={t("Share chat on WhatsApp")}
             title={t("Share chat on WhatsApp")}

@@ -18,6 +18,14 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "2.11.0",
+    date: "2026-12-25",
+    items: [
+      tk("Add income as many times as you like and see each one in a day by day history"),
+      tk("The share button in a group chat now sends a link that opens the chat"),
+    ],
+  },
+  {
     version: "2.10.0",
     date: "2026-12-25",
     items: [

@@ -1878,3 +1878,12 @@ body { letter-spacing: -0.011em; }
 @media (prefers-reduced-motion: reduce) {
   .dp-tap::after, .dp-row-mark, .dp-install-scroll, .dp-install-drop, .dp-install-step, .dp-gate-phone { animation: none; }
 }
+
+/* Add Income: the entry just saved drops into the timeline and glows once. */
+@keyframes income-fresh {
+  0% { opacity: 0; transform: translateY(-18px) scale(0.96); box-shadow: 0 0 0 2px var(--primary); }
+  35% { opacity: 1; transform: none; box-shadow: 0 0 0 2px var(--primary); }
+  100% { box-shadow: 0 0 0 2px transparent; }
+}
+.income-fresh { animation: income-fresh 1.8s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@media (prefers-reduced-motion: reduce) { .income-fresh { animation: none; } }

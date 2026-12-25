@@ -91,6 +91,13 @@ export function buildChatShareText({
   return out.join("\n");
 }
 
+/** The header share icon: a ready message with a link that opens this group chat in the app. */
+export function shareChatLink(familyId: string, groupName: string) {
+  const link = `${window.location.origin}/family-budget/${familyId}`;
+  const text = t("Hi! Open our \"{group}\" group chat on Dream Pocket to see and add our expenses: {link}", { group: groupName, link });
+  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+}
+
 /** Opens WhatsApp with the chat filled in (or the share sheet with a .txt file when it is too long). */
 export async function shareChatOnWhatsApp(text: string, groupName: string): Promise<void> {
   const link = `https://wa.me/?text=${encodeURIComponent(text)}`;

@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AddExpenseRouteImport } from './routes/add-expense'
+import { Route as AddIncomeRouteImport } from './routes/add-income'
 import { Route as BudgetRouteImport } from './routes/budget'
 import { Route as EditProfileRouteImport } from './routes/edit-profile'
 import { Route as ExpensesRouteImport } from './routes/expenses'
@@ -44,6 +45,11 @@ const IndexRoute = IndexRouteImport.update({
 const AddExpenseRoute = AddExpenseRouteImport.update({
   id: '/add-expense',
   path: '/add-expense',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AddIncomeRoute = AddIncomeRouteImport.update({
+  id: '/add-income',
+  path: '/add-income',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BudgetRoute = BudgetRouteImport.update({
@@ -171,6 +177,7 @@ const FamilyBudgetFamilyIdMemberMemberIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/add-expense': typeof AddExpenseRoute
+  '/add-income': typeof AddIncomeRoute
   '/budget': typeof BudgetRoute
   '/edit-profile': typeof EditProfileRoute
   '/expenses': typeof ExpensesRoute
@@ -199,6 +206,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/add-expense': typeof AddExpenseRoute
+  '/add-income': typeof AddIncomeRoute
   '/budget': typeof BudgetRoute
   '/edit-profile': typeof EditProfileRoute
   '/expenses': typeof ExpensesRoute
@@ -228,6 +236,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/add-expense': typeof AddExpenseRoute
+  '/add-income': typeof AddIncomeRoute
   '/budget': typeof BudgetRoute
   '/edit-profile': typeof EditProfileRoute
   '/expenses': typeof ExpensesRoute
@@ -258,6 +267,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/add-expense'
+    | '/add-income'
     | '/budget'
     | '/edit-profile'
     | '/expenses'
@@ -286,6 +296,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/add-expense'
+    | '/add-income'
     | '/budget'
     | '/edit-profile'
     | '/expenses'
@@ -314,6 +325,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/add-expense'
+    | '/add-income'
     | '/budget'
     | '/edit-profile'
     | '/expenses'
@@ -343,6 +355,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AddExpenseRoute: typeof AddExpenseRoute
+  AddIncomeRoute: typeof AddIncomeRoute
   BudgetRoute: typeof BudgetRoute
   EditProfileRoute: typeof EditProfileRoute
   ExpensesRoute: typeof ExpensesRoute
@@ -383,6 +396,13 @@ declare module '@tanstack/react-router' {
       path: '/add-expense'
       fullPath: '/add-expense'
       preLoaderRoute: typeof AddExpenseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/add-income': {
+      id: '/add-income'
+      path: '/add-income'
+      fullPath: '/add-income'
+      preLoaderRoute: typeof AddIncomeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/budget': {
@@ -559,6 +579,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AddExpenseRoute: AddExpenseRoute,
+  AddIncomeRoute: AddIncomeRoute,
   BudgetRoute: BudgetRoute,
   EditProfileRoute: EditProfileRoute,
   ExpensesRoute: ExpensesRoute,

@@ -26,6 +26,7 @@ import {
 import { firebaseAuth, firebaseDb, appCheckHeaders } from "./firebase";
 import { t } from "./i18n";
 import type { Budget, Income, Expense, Family, FamilyMember, FamilyBudget, FamilyExpense, FamilyInvitation, FamilyEvent } from "./expense-utils";
+import { incomeEntries, incomeTotal, type IncomeEntry } from "./income";
 import type { GroupPerms } from "./group-perms";
 import { applyPayment, type TravelSettings, type TravelWeekDoc, type TravelExpense } from "./travel";
 import { historyCutoff, historyFromSeconds } from "./family-history";
@@ -260,22 +261,23 @@ export async function fetchIncomes(userId: string): Promise<Income[]> {
     .sort((a, b) => (a.month < b.month ? 1 : -1));
 }
 
-export async function saveIncome(userId: string, month: string, amount: number) {
-  const id = `${userId}_${month}`;
-  const ref = doc(firebaseDb(), "monthlyIncome", id);
-  const existing = await getDoc(ref);
-  await setDoc(
-    ref,
-    {
-      userId,
-      month,
-      amount,
-      createdAt: existing.exists() ? existing.data()["createdAt"] : serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    },
-    { merge: true },
-  );
-  return id;
+/** Add, correct or delete entries of one month. A transaction, so two phones never lose each other's entry. */
+export async function changeIncome(userId: string, month: string, change: (entries: IncomeEntry[]) => IncomeEntry[]) {
+  const ref = doc(firebaseDb(), "monthlyIncome", `${userId}_${month}`);
+  await runTransaction(firebaseDb(), async (tx) => {
+    const snap = await tx.get(ref);
+    const old = snap.exists() ? (snap.data() as Income) : null;
+    const entries = change(incomeEntries(old));
+    if (!entries.length) {
+      if (old) tx.delete(ref);
+      return;
+    }
+    tx.set(
+      ref,
+      { userId, month, amount: incomeTotal(entries), entries, createdAt: old?.createdAt ?? serverTimestamp(), updatedAt: serverTimestamp() },
+      { merge: true },
+    );
+  });
 }
 
 export async function removeIncome(userId: string, month: string) {

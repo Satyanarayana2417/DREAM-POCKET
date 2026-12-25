@@ -6,12 +6,13 @@
  * 2. "online": the header shows who else has the chat open; Group info marks them online.
  * 3. Chat theme is the group's: the admin picks one, the member's chat changes too and both see
  *    "... changed the theme from Default to Mint"; a member without the permission can't pick.
- * 4. Header share icon opens WhatsApp (wa.me) with the whole chat history.
+ * 4. Header share icon: WhatsApp (wa.me) with a ready message + the chat link; the link opens the chat
+ *    after login; people outside the group are told to ask for an invite.
  * Needs: Firestore :8181 (repo rules loaded), Auth :9099, vite emu :8098.
  * Run: node --experimental-transform-types e2e/emu/chat-l.mts <playwright index.mjs> <shot dir> [engines]
  */
 import fs from "node:fs";
-import { APP, FS, PROJECT, checker, deviceOpts, loadPlaywright, login, person, resetEmulators } from "./helpers.mts";
+import { APP, FS, PROJECT, checker, deviceOpts, fillLogin, loadPlaywright, login, person, resetEmulators } from "./helpers.mts";
 import { loadFamilyPush } from "./api-under-test.mts";
 import { collection, getDocs, query, where } from "firebase/firestore";
 
@@ -105,6 +106,8 @@ for (const engine of engines) {
   const open = async (who: any, dark = false, width = 390) => {
     const ctx = await browser.newContext(deviceOpts(engine, width, dark));
     if (dark) await ctx.addInitScript(() => localStorage.setItem("expense-harmony-theme", "dark"));
+    // The install sheet (2.10.0) opens by itself on phones; these checks are about the chat.
+    await ctx.addInitScript(() => localStorage.setItem("dp-install-ask", JSON.stringify({ n: 3, at: Date.now() })));
     const page = await ctx.newPage();
     page.on("console", (m: any) => {
       if (m.type() === "error" || /Firestore/.test(m.text())) fs.appendFileSync(`${shots}/${engine}-console.log`, `${who.name}: ${m.text().slice(0, 400)}\n`);
@@ -184,13 +187,35 @@ for (const engine of engines) {
     await b.page.keyboard.press("Escape");
   });
 
-  await check(`${tag}: share icon opens WhatsApp with the whole chat`, async () => {
+  await check(`${tag}: share icon sends a ready message with the chat link`, async () => {
     await b.page.getByRole("button", { name: "Share chat on WhatsApp" }).click();
     const opened: string[] = await b.page.evaluate(() => (window as any).__opened);
     must(opened.length === 1 && opened[0]!.startsWith("https://wa.me/?text="), `opened ${opened}`);
     const text = decodeURIComponent(opened[0]!.split("text=")[1]!);
-    for (const s of ["*Trip*", "Bus to Vizag", "Auto", "Train", "Cab", "Total ₹1,700 · 4 expenses", "paid by You", "Week of 7–13 Dec"]) must(text.includes(s), `share text misses "${s}":\n${text}`);
+    must(text.includes('"Trip"') && text.endsWith(`${APP}/family-budget/G`) && !text.includes("Bus to Vizag"), `share text:\n${text}`);
     fs.writeFileSync(`${shots}/${engine}-share.txt`, text);
+  });
+
+  await check(`${tag}: the link, signed out: log in, then the chat opens`, async () => {
+    const ctx = await browser.newContext(deviceOpts(engine, 390, false));
+    await ctx.addInitScript(() => { try { sessionStorage.setItem("dp-intro-played", "1"); localStorage.setItem("dp-install-ask", JSON.stringify({ n: 3, at: Date.now() })); } catch {} });
+    const page = await ctx.newPage();
+    await page.goto(`${APP}/family-budget/G`);
+    await page.waitForURL("**/login", { timeout: 20000 });
+    await fillLogin(page, C);
+    await page.waitForURL("**/family-budget/G", { timeout: 20000 });
+    await page.getByText("Bus to Vizag").first().waitFor({ timeout: 20000 });
+    await ctx.close();
+  });
+
+  await check(`${tag}: the link, not in the group: says to ask for an invite`, async () => {
+    const D = await person(`Dev${engine}`);
+    const d = await open(D);
+    await d.page.goto(`${APP}/family-budget/G`);
+    await d.page.getByText("Ask the group admin for an invite link.", { exact: false }).waitFor({ timeout: 20000 });
+    must(!(await d.page.getByText("Bus to Vizag").count()), "non-member sees the chat");
+    await shot(d.page, "9-not-member");
+    await d.ctx.close();
   });
 
   await check(`${tag}: group form: Previous month + "Also add to my Home expenses"; members get one note`, async () => {

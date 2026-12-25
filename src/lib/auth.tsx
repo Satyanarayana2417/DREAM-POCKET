@@ -17,6 +17,7 @@ import { fetchUserDoc, upsertUserDoc } from "./data";
 import { getFirebaseConfig } from "./firebase.functions";
 import { initFirebase } from "./firebase";
 import { applyAccountLanguage, t } from "./i18n";
+import { rememberChatLink } from "./afterAuth";
 
 export type Profile = {
   uid: string;
@@ -309,6 +310,7 @@ export function useRequireAuth() {
   useEffect(() => {
     if (!loading) {
       if (!user) {
+        rememberChatLink(window.location.pathname);
         navigate({ to: "/login", replace: true });
       } else if (isUserEmailVerificationRequired(user)) {
         navigate({ to: "/verify-email", replace: true });

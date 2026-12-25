@@ -40,11 +40,17 @@ export type Budget = {
   budget: number;
 };
 
+import type { IncomeEntry } from "./income";
+
 export type Income = {
   id: string;
   userId: string;
   month: string; // YYYY-MM
+  /** Always the sum of `entries` (lib/income.ts). */
   amount: number;
+  entries?: IncomeEntry[];
+  createdAt?: unknown;
+  updatedAt?: unknown;
 };
 
 export type Family = {
