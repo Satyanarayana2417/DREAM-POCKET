@@ -148,7 +148,7 @@ if (part === "money") {
   for (const m of [m2, m1]) for (let d = 1; d <= 27; d += 2) exp(`${m}-${String(d).padStart(2, "0")}`, m === m1 ? 300 : 200, d % 4 === 1 ? "Food" : "Shopping");
   const note = (id: string, d: object) => jobs.push(put(`users/${u.uid}/notifications/${id}`, { id, type: "system", read: false, ...d }));
   note("old-plain", { title: "💰 Month so far", body: "You've spent ₹2,300 this month.", route: "/reports", createdAt: new Date(Date.now() - 86400000).toISOString(), data: { category: "insight" } });
-  note("old-noroute", { title: "Hello", body: "An old note without a page.", read: true, createdAt: new Date(Date.now() - 86400000 * 9).toISOString() });
+  note("old-noroute", { title: "Hello", body: "An old note without a page. https://evil.example/pay", read: true, createdAt: new Date(Date.now() - 86400000 * 9).toISOString() });
   note("rich-web", { title: "How to build an emergency fund in small steps, even when every month feels tight", body: "Short text", fullMessage: "First paragraph with **bold words**.\n\n## Three steps\n- Keep one month of rent aside\n- Add a little every payday\n- <img src=x onerror=window.__xss=1>\n\nRead https://example.com/guide.", imageUrl: "/notif/tip.jpg", actionUrl: "https://example.com/start", actionLabel: "Read the guide", links: [{ label: "More tips", url: "https://example.com/more" }, { label: "Bad", url: "javascript:alert(1)" }], createdAt: new Date(Date.now() - 60000).toISOString(), data: { category: "tip" } });
   await Promise.all(jobs);
   await put(`users/${u.uid}/fcmTokens/tok-${engine}`, { token: `tok-${engine}`, deviceId: "d1", updatedAt: new Date().toISOString() });
@@ -219,6 +219,7 @@ if (part === "money") {
   await check("delete from the page, then a missing note says so", async () => {
     await page.goto(`${APP}/notifications/old-noroute`);
     await page.getByText("An old note without a page.").waitFor({ timeout: 15000 });
+    must(!(await page.locator('article a[href*="evil"]').count()), "a link in the short text (another member's words) must not be tappable");
     must(!(await page.locator("article button, article a").count()), "button without a destination");
     await page.getByRole("button", { name: "Delete" }).click();
     await page.getByText("Moved to Recycle Bin").waitFor();

@@ -194,7 +194,12 @@ function Article({ uid, n, onOpen }: { uid: string; n: AppNotification; onOpen: 
         </dl>
       )}
 
-      <RichText text={n.fullMessage || text.body} />
+      {/* The short body can hold another member's words (name, expense title): plain text, never links. */}
+      {n.fullMessage ? (
+        <RichText text={n.fullMessage} />
+      ) : (
+        <p className="mt-5 whitespace-pre-wrap break-words text-[16.5px] leading-[1.65] text-[#2b2e36] dark:text-white/85">{text.body}</p>
+      )}
 
       {links.length > 0 && (
         <ul className="mt-6 space-y-1">
